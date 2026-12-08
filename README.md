@@ -1,0 +1,66 @@
+# Mille Dental Care Management System (MDCMS) v1.0.0
+
+Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
+master data, tim klinik, dan profil klinik. Fase 1 dari PRD v1.3.
+
+```
+Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps Script (REST JSON)  ──▶  Google Sheets + Drive
+```
+
+## Struktur
+
+| Folder | Isi |
+|---|---|
+| `backend/` | Ditempel ke Apps Script: `appsscript.json`, `Kode.gs` (API, cache, DB), `Logika.gs` (aturan bisnis), `Setup.gs` (setup, backup, migrasi) |
+| `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
+| `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
+| `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
+| `tests/` | Simulator GAS + 91 uji backend (RBAC, validasi, anggaran baca/tulis Sheets) |
+
+## Pemasangan
+
+Ikuti artifact **Panduan Pasang Mille DCMS** (salin nama & isi tiap berkas backend). Ringkasnya:
+
+1. Buat proyek Apps Script, tempel 4 berkas `backend/`, jalankan `setupAppEnvironment` sekali.
+   Log menampilkan sandi akun `owner` dan `darurat` **sekali saja**.
+2. Deploy → Web app (Execute as: Me, Who has access: Anyone). Salin URL `/exec`.
+3. Isi `docs/js/config.js` → `GAS_API_URL: '<URL /exec>'`. Kosong = Mode Demo (data contoh di peramban).
+4. Push ke GitHub (repo Public), Settings → Pages → branch `main`, folder `/docs`.
+5. Jalankan `pasangPemicu` (backup harian 01.00 WIB + cache hangat tiap 5 menit).
+
+## Mode Demo
+
+Bila `GAS_API_URL` kosong, aplikasi berjalan sepenuhnya di peramban dengan logika yang sama.
+Akun demo: `owner/Owner123`, `drg.andi/Dokter123`, `rina/Perawat123`, `dewi/Admin1234`.
+(Hanya untuk demo; tidak ada di backend asli.)
+
+## Keamanan
+
+- Rahasia hanya di **Script Properties**: `SESSION_SECRET`, `EMERGENCY_*`, `FONNTE_TOKEN` (Fase 3). Tidak ada di kode, Sheets, atau frontend.
+- Sandi: hash HMAC 300 iterasi + salt, perbandingan waktu-konstan, kunci 15 menit setelah 5 gagal.
+- Token sesi HMAC 12 jam (diperpanjang otomatis), dicabut saat ganti sandi / akun dinonaktifkan.
+- Berkas pasien di Drive privat, hanya bisa diambil lewat API sesuai peran. Sel Sheets dilindungi dari formula injection.
+
+## Performa (gas-scale-turbo2)
+
+Tabel dimuat ke memori + cache berversi (L1), respons per pengguna di-cache (L2), tulis dikumpulkan lalu 1 `setValues` per blok,
+login → dashboard 1 panggilan, simpan + muat ulang daftar 1 panggilan (`_sesudah`), batch baca, SWR 30 dtk, prefetch per peran & saat kursor mendekat.
+
+## Pengembangan
+
+```bash
+node tools/build.js        # setelah mengubah shared/logika.js atau aset
+node tests/uji-backend.js  # 91 uji
+```
+
+Setelah mengubah backend: Apps Script → Deploy → Manage deployments → Edit → New version.
+Setelah edit langsung di Sheets: jalankan `bersihkanCache` (atau `sinkronSkema` bila menambah kolom).
+
+## Fungsi editor (Setup.gs)
+
+`setupAppEnvironment`, `sinkronSkema`, `pasangPemicu`, `backupHarian`, `resetSandiOwner`, `resetAksesDarurat`,
+`rotasiSecretSesi`, `simpanTokenFonnte`, `pindaiMigrasiPasien` (dry-run), `jalankanMigrasiPasien`.
+
+## Fase berikutnya
+
+Fase 2 Kasir, cicilan, kwitansi · Fase 3 WhatsApp & inventaris · Fase 4 laporan. Menunya sudah tampil dengan label "Fase".
