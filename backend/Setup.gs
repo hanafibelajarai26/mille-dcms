@@ -53,6 +53,29 @@ function setupAppEnvironment() {
 }
 
 /** Membuat tab yang belum ada & menambah kolom yang kurang (berbasis nama header). */
+/** Revisi 2: jabatan Resepsionis & Kasir digabung menjadi Admin (aman diulang). */
+function gabungJabatanAdmin_(ss) {
+  var lama = /^(resepsionis|kasir|admin\/resepsionis)$/i;
+  var peg = ss.getSheetByName('Pegawai');
+  if (peg && peg.getLastRow() > 1) {
+    var h = peg.getRange(1, 1, 1, peg.getLastColumn()).getValues()[0].map(String), c = h.indexOf('jabatan');
+    if (c >= 0) {
+      var rng = peg.getRange(2, c + 1, peg.getLastRow() - 1, 1), v = rng.getValues(), ubah = false;
+      v.forEach(function (r) { if (lama.test(String(r[0]))) { r[0] = 'Admin'; ubah = true; } });
+      if (ubah) rng.setValues(v);
+    }
+  }
+  var ml = ss.getSheetByName('Master_Lain');
+  if (ml && ml.getLastRow() > 1) {
+    var hh = ml.getRange(1, 1, 1, ml.getLastColumn()).getValues()[0].map(String), g = hh.indexOf('grup'), n = hh.indexOf('nama'), a = hh.indexOf('aktif');
+    if (g >= 0 && n >= 0 && a >= 0) {
+      var all = ml.getRange(2, 1, ml.getLastRow() - 1, hh.length).getValues(), ub = false;
+      all.forEach(function (r) { if (r[g] === 'jabatan' && lama.test(String(r[n])) && String(r[a]) !== 'Tidak') { r[a] = 'Tidak'; ub = true; } });
+      if (ub) ml.getRange(2, 1, all.length, hh.length).setValues(all);
+    }
+  }
+}
+
 function sinkronSkema_(ss) {
   var tabBaru = [], kolomBaru = 0;
   Object.keys(CC.SKEMA).forEach(function (nama) {
@@ -68,6 +91,7 @@ function sinkronSkema_(ss) {
     sh.getRange(1, 1, 1, total).setFontWeight('bold').setBackground('#1F5A73').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
   });
+  gabungJabatanAdmin_(ss);
   var def = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
   if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
   return { tabBaru: tabBaru, kolomBaru: kolomBaru };
@@ -143,7 +167,7 @@ function pasangPemicu() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (['pemicuHangat', 'backupHarian'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('pemicuHangat').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('backupHarian').timeBased().atHour(1).everyDays(1).inTimezone(TZ).create();
-  Logger.log('✅ Pemicu terpasang: pemicuHangat (5 menit) & backupHarian (01.00 WIB).');
+  Logger.log('✅ Pemicu terpasang: pemicuHangat (5 menit: cache + antrean WhatsApp otomatis) & backupHarian (01.00 WIB).');
 }
 /** Backup harian: salinan spreadsheet ke folder Backup, simpan 14 terakhir. */
 function backupHarian() {
@@ -208,4 +232,38 @@ function migrasiPasien_(idOrUrl, tab, dryRun) {
   });
   if (!dryRun) { var l = LockService.getScriptLock(); l.waitLock(30000); try { flush_(); } finally { l.releaseLock(); } }
   return res;
+}
+
+/* =====================================================================
+ * DATA CONTOH (dummy) — agar semua modul bisa langsung dicoba.
+ * isiDataContoh(): tambahkan 3 dokter, 3 pegawai, 64 pasien, jadwal, rekam medis,
+ *   tagihan & pembayaran 6 bulan, paket cicilan, inventaris, pengeluaran, log WA.
+ *   Aman diulang (tidak menggandakan). Akun login TIDAK dibuat.
+ * hapusDataContoh(): kosongkan kembali semua baris contoh (data asli tidak tersentuh).
+ * ===================================================================== */
+function isiDataContoh() {
+  pasangEnv_();
+  var hasil = kunci_(function () {
+    if (DB.get('Pasien', 'PSN-D1000')) return 'sudah ada';
+    var c = CC.dataContoh(CC.env.today(), CC.env.nowStr()), n = 0, maks = 0;
+    DB.all('Pasien').forEach(function (x) { var k = Number(String(x.no_rm).replace(/\D/g, '')) || 0; if (k > maks) maks = k; });
+    c.Pasien.forEach(function (x, i) { x.no_rm = 'RM-' + ('00000' + (maks + i + 1)).slice(-6); });   // No. RM lanjut dari data asli
+    Object.keys(c).forEach(function (t) { if (t === 'bahan') return; DB.insert(t, c[t]); n += c[t].length; });
+    Object.keys(c.bahan).forEach(function (id) { var t = DB.get('Master_Tindakan', id); if (t && !String(t.bahan || '')) DB.update('Master_Tindakan', id, { bahan: c.bahan[id] }); });
+    return n + ' baris';
+  });
+  Logger.log(hasil === 'sudah ada' ? 'ℹ️ Data contoh sudah ada. Jalankan hapusDataContoh() dulu bila ingin mengulang.' : '✅ Data contoh ditambahkan: ' + hasil + '. Hapus kapan saja dengan hapusDataContoh().');
+}
+function hapusDataContoh() {
+  pasangEnv_();
+  var n = kunci_(function () {
+    var c = CC.dataContoh(CC.env.today(), CC.env.nowStr()), jml = 0;
+    Object.keys(c).forEach(function (t) { if (t === 'bahan') return; c[t].forEach(function (r) { if (DB.get(t, r.id)) { DB.remove(t, r.id); jml++; } }); });
+    // baris turunan yang dibuat saat mencoba aplikasi dengan data contoh
+    ['Tagihan', 'Pembayaran', 'Cicilan', 'Rencana_Perawatan', 'Jadwal', 'Rekam_Medis', 'Log_WA', 'Mutasi_Stok'].forEach(function (t) {
+      DB.all(t).forEach(function (r) { if (/^PSN-D1\d{3}$/.test(String(r.pasien_id || ''))) { DB.remove(t, r.id); jml++; } });
+    });
+    return jml;
+  });
+  Logger.log('🧹 Data contoh dihapus: ' + n + ' baris.');
 }

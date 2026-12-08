@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '1.2.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */
@@ -57,7 +57,8 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 function aksi_(nama) { pasangEnv_(); return CC.A[nama]; }
 
 /* ---------------- Cache respons per pengguna (L2) ---------------- */
-var CACHE_AKSI = { 'auth.boot': 1, 'dash.data': 1, 'pasien.list': 1, 'pasien.get': 1, 'jadwal.list': 1, 'rm.list': 1, 'master.list': 1, 'tim.list': 1, 'audit.list': 1, 'klinik.get': 1 };
+var CACHE_AKSI = { 'auth.boot': 1, 'dash.data': 1, 'pasien.list': 1, 'pasien.get': 1, 'jadwal.list': 1, 'rm.list': 1, 'master.list': 1, 'tim.list': 1, 'audit.list': 1, 'klinik.get': 1,
+  'kasir.list': 1, 'metode.list': 1, 'cicilan.list': 1, 'wa.data': 1, 'inv.list': 1, 'lap.data': 1 };
 function jalankan_(req) {
   pasangEnv_();
   var a = CC.A[req.action], p = req.payload || {}, kunci = null, sesi = {};
@@ -247,7 +248,7 @@ function verifyToken_(t) {
 var POLA_RAHASIA = /(token|password|passwd|sandi|secret|rahasia|credential|api[_-]?key|apikey|hash|salt|authorization|otp|pin)/i;
 
 /* ---------------- Drive (berkas pasien privat, branding publik) ---------------- */
-var FOLDER_JENIS = { pasien: 'FOLDER_PASIEN', riwayat_lama: 'FOLDER_PASIEN', logo: 'FOLDER_BRANDING', dokter: 'FOLDER_FOTO_DOKTER', pegawai: 'FOLDER_FOTO_PEGAWAI' };
+var FOLDER_JENIS = { pasien: 'FOLDER_PASIEN', riwayat_lama: 'FOLDER_PASIEN', logo: 'FOLDER_BRANDING', dokter: 'FOLDER_FOTO_DOKTER', pegawai: 'FOLDER_FOTO_PEGAWAI', bukti: 'FOLDER_BUKTI_BAYAR', nota: 'FOLDER_NOTA', qris: 'FOLDER_BRANDING' };
 function folderAnak_(induk, nama) { var it = induk.getFoldersByName(nama); return it.hasNext() ? it.next() : induk.createFolder(nama); }
 var DriveAdaptor = {
   unggah: function (o) {
@@ -309,9 +310,34 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati';
   c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   pasangEnv_();
-  ['Pengguna', 'Pengaturan', 'Dokter', 'Pegawai', 'Pasien', 'Jadwal', 'Rekam_Medis', 'Master_Kategori', 'Master_Tindakan', 'Master_Paket_Ortho', 'Master_Lain', 'Preferensi_Pengguna']
+  ['Pengguna', 'Pengaturan', 'Dokter', 'Pegawai', 'Pasien', 'Jadwal', 'Rekam_Medis', 'Master_Kategori', 'Master_Tindakan', 'Master_Paket_Ortho', 'Master_Lain', 'Preferensi_Pengguna',
+   'Tagihan', 'Pembayaran', 'Rencana_Perawatan', 'Cicilan', 'Inventaris', 'Mutasi_Stok', 'Pengeluaran', 'Log_WA', 'Template_WA']
     .forEach(function (t) { try { muatTabel_(t); } catch (e) { } });
   return 'ok';
 }
 /** Pemicu 5 menit (opsional, lihat pasangPemicu): menjaga cache tabel tetap terisi. */
-function pemicuHangat() { if (prop_('KEEP_WARM', 'on') !== 'off') hangatkan_('tick'); }
+function pemicuHangat() {
+  try { kirimAntreanWA_(); } catch (e) { console.error('Antrean WA: ' + e); }
+  if (prop_('KEEP_WARM', 'on') !== 'off') hangatkan_('tick');
+}
+
+/* ---------------- Antrean WhatsApp otomatis (gas-notifikasi-wa-crm) ----------------
+ * Pesan berstatus "Antri" dikirim lewat Fonnte DI LUAR lock dan di luar jalur respons,
+ * maks. 15 pesan per putaran dengan jeda 4–8 detik. Token hanya di Script Properties. */
+function kirimAntreanWA_() {
+  var token = prop_('FONNTE_TOKEN'); if (!token) return 'tanpa token';
+  pasangEnv_();
+  var antre = DB.all('Log_WA').filter(function (l) { return l.status === 'Antri'; }).slice(0, 15);
+  if (!antre.length) return 'kosong';
+  var hasil = {};
+  antre.forEach(function (l, i) {
+    if (i) Utilities.sleep(4000 + Math.floor(Math.random() * 4000));
+    try {
+      var res = UrlFetchApp.fetch('https://api.fonnte.com/send', { method: 'post', headers: { Authorization: token }, payload: { target: String(l.tujuan), message: String(l.pesan), countryCode: '62' }, muteHttpExceptions: true });
+      var j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) { }
+      hasil[l.id] = res.getResponseCode() === 200 && j.status ? 'Terkirim' : 'Gagal';
+    } catch (e) { hasil[l.id] = 'Gagal'; }
+  });
+  kunci_(function () { Object.keys(hasil).forEach(function (id) { if (DB.get('Log_WA', id)) DB.update('Log_WA', id, { status: hasil[id] }); }); });
+  return Object.keys(hasil).length + ' diproses';
+}

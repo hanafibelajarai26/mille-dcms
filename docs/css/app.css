@@ -373,3 +373,33 @@ svg.grafik text { font-family: var(--font); fill: var(--muted); font-size: 10px;
 .kartu-ant .bawah { flex-wrap: wrap; row-gap: 8px; }
 .kartu-ant .bawah > .kecil { flex: 1 1 calc(100% - 40px); }
 .kartu-ant .bawah .btn { margin-left: auto; }
+
+/* Revisi 1: sidebar komputer selalu tampil; tombol tutup hanya untuk laci HP */
+@media (min-width: 900px) { #btnSb { display: none; } }
+/* Revisi 1: input biaya tindakan */
+.in-rp { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid var(--border); border-radius: 10px; padding: 0 8px; background: var(--surface); }
+.in-rp > span { font-size: 13px; color: var(--muted); }
+.in-rp .in { border: 0; min-height: 38px; width: 110px; padding: 4px 2px; text-align: right; background: none; }
+.in-rp:focus-within { border-color: var(--primary); }
+/* Revisi 1: modul Kasir, Cicilan, WA, Inventaris, Laporan */
+.banner.hijau { background: var(--b-paid); color: var(--b-paid-t); }
+.dash-keu { display: grid; gap: 16px; }
+@media (min-width: 900px) { .dash-keu { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; } }
+.grid-kartu { display: grid; gap: 12px; }
+@media (min-width: 760px) { .grid-kartu { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); } }
+.progres { height: 8px; border-radius: 999px; background: var(--subtle); overflow: hidden; }
+.progres i { display: block; height: 100%; border-radius: 999px; background: var(--positive); }
+.progres.kecil { height: 5px; margin-top: 4px; } .progres.merah i { background: var(--expense); }
+.kotak-ik { width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--subtle); display: inline-flex; align-items: center; justify-content: center; color: var(--primary); }
+.wa-gelembung { margin-top: 10px; padding: 10px 12px; border-radius: 4px 14px 14px 14px; background: #E7F6EC; color: #1D3B2A; white-space: pre-wrap; font-size: 14px; line-height: 20px; }
+[data-tema="gelap"] .wa-gelembung { background: #1f3a2b; color: #d7efe0; }
+.kartu.klik { cursor: pointer; transition: box-shadow .15s; } .kartu.klik:hover { box-shadow: var(--shadow), 0 0 0 1.5px var(--primary); }
+.stats .stat .label { overflow-wrap: anywhere; }
+/* Revisi 2: jadwal praktik hari + jam */
+.praktik { grid-template-columns: 44px 40px minmax(0, 1fr); }
+.jam-praktik { display: flex; align-items: center; gap: 8px; }
+.jam-praktik .in { min-height: 40px; padding: 0 10px; min-width: 0; flex: 1; }
+.praktik.libur .jam-praktik { opacity: .45; }
+.praktik .saklar { margin: 0; }
+/* Revisi 2: pembayaran */
+#fbMetode { flex-wrap: wrap; border-radius: 18px; }

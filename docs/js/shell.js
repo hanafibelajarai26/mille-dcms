@@ -15,12 +15,13 @@
       CFG.DEMO = !CFG.GAS_API_URL || /^https?:\/\/script\.google\.com\/macros\/s\/X+\/exec/.test(CFG.GAS_API_URL) || CFG.DEMO === true;
       try { this.terapkanTema(localStorage.getItem('mdcms_tema') || 'terang'); } catch (e) { }
       if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(function () { });
-      W.addEventListener('hashchange', function () { if (Sesi.me) Router.tampilkan(); });
+      W.addEventListener('hashchange', function () { if (/^#\/cek-kwitansi/.test(location.hash) && W.cekKwitansiPublik) { W.cekKwitansiPublik(); return; } if (Sesi.me) Router.tampilkan(); else if ($('#cekHasil')) Shell.keLogin(); });
       W.addEventListener('online', function () { Shell.statusJaringan(true); });
       W.addEventListener('offline', function () { Shell.statusJaringan(false); });
       var self = this;
       (CFG.DEMO ? muatSkrip('./js/demo.js?v=' + (W.CC && CC.VERSI)) : Promise.resolve()).then(function () {
         if (CFG.DEMO && W.Demo) Demo.pasang();
+        if (/^#\/cek-kwitansi/.test(location.hash) && W.cekKwitansiPublik) return W.cekKwitansiPublik();
         if (!Sesi.muat()) return self.keLogin();
         var bootLama = Sesi.bootTersimpan();
         if (bootLama) {                                                    // F5 tanpa menunggu server
@@ -107,7 +108,7 @@
     /* ---------------- Boot & tema ---------------- */
     terapkanBoot: function (b) {
       Sesi.terapkanBoot(b);
-      this.sb = (b.pref && b.pref.sidebar) || 'penuh'; if (this.sb !== 'sembunyi') this.sbTerakhir = this.sb;
+      this.sb = 'penuh'; this.sbTerakhir = 'penuh';   // Revisi 1: sidebar komputer selalu tampil penuh
       this.lipat = (b.pref && b.pref.lipat) || {};
       this.terapkanTema((b.pref && b.pref.tema) || 'terang');
       this.terapkanAksen(b.klinik.warna);
@@ -154,7 +155,7 @@
         return '<div class="sb-grup"><span>' + judul + '</span><button data-lipat="' + id + '" aria-label="Buka/tutup ' + judul + '">' + ik(self.lipat[id] ? 'chevron-down' : 'chevron-up', 'k') + '</button></div><div class="lipat-isi ' + (self.lipat[id] ? 'tutup' : '') + '" style="max-height:600px" data-isi="' + id + '">' + isi + '</div>';
       };
       $('#sb').innerHTML =
-        '<div class="sb-brand">' + logo + '<span class="nama trunc" title="' + esc(k.nama) + '">' + esc(k.nama) + '</span><button class="ib kecil" id="btnSb" title="Ringkas / sembunyikan menu (Ctrl+B)" aria-label="Ubah tampilan sidebar">' + ik(self.sb === 'penuh' ? 'chevron-left' : 'chevron-right') + '</button></div>' +
+        '<div class="sb-brand">' + logo + '<span class="nama trunc" title="' + esc(k.nama) + '">' + esc(k.nama) + '</span><button class="ib kecil" id="btnSb" title="Tutup menu" aria-label="Tutup menu">' + ik('x') + '</button></div>' +
         '<div class="sb-profil" id="sbProfil" title="Akun saya">' + M.avatar(me.foto, me.nama) + '<div class="sb-teks grow"><div class="tebal trunc">' + esc(me.nama) + '</div><div class="sub">' + esc(me.label_peran) + '</div></div></div>' +
         '<div class="sb-scroll">' + utama.map(item).join('') +
         (atur.length ? '<div class="sb-grup"><span>Pengaturan</span></div>' + atur.map(item).join('') : '') +
@@ -180,7 +181,7 @@
       $('#tirai').onclick = function () { self.laci(false); };
       $('#fabMenu').onclick = function () { self.laci(true); };
       $('#sb').addEventListener('click', function (e) {
-        if (e.target.closest('#btnSb')) { e.preventDefault(); self.siklusSidebar(); return; }
+        if (e.target.closest('#btnSb')) { e.preventDefault(); self.laci(false); return; }
         if (e.target.closest('#btnKeluar')) { e.preventDefault(); self.keluar(); return; }
         if (e.target.closest('#sbProfil')) { Router.ke('#/akun'); return; }
         var l = e.target.closest('[data-lipat]');
@@ -202,7 +203,6 @@
       if (!W._mdcmsKey) {
         W._mdcmsKey = true;
         D.addEventListener('keydown', function (e) {
-          if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B') && Sesi.me) { e.preventDefault(); Shell.toggleSembunyi(); }
           if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(D.activeElement.tagName) && $('#cariG')) { e.preventDefault(); $('#cariG').focus(); }
         });
         // prefetch niat: kursor / jari / fokus mendekati tautan menu
@@ -259,8 +259,7 @@
       this.sb = s; if (s !== 'sembunyi') this.sbTerakhir = s;
       var app = $('.app'); if (app) app.setAttribute('data-sb', s);
       $('#sb').classList.remove('buka'); $('#tirai').classList.remove('buka');
-      var b = $('#btnSb'); if (b) b.innerHTML = ik(s === 'penuh' ? 'chevron-left' : 'chevron-right');
-      this.simpanPref();
+            this.simpanPref();
     },
     siklusSidebar: function () {
       if (!matchMedia('(min-width: 900px)').matches) { this.laci(false); return; }

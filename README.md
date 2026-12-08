@@ -1,7 +1,8 @@
-# Mille Dental Care Management System (MDCMS) v1.0.0
+# Mille Dental Care Management System (MDCMS) v1.2.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
-master data, tim klinik, dan profil klinik. Fase 1 dari PRD v1.3.
+master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
+inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 
 ```
 Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps Script (REST JSON)  ──▶  Google Sheets + Drive
@@ -36,7 +37,7 @@ Akun demo: `owner/Owner123`, `drg.andi/Dokter123`, `rina/Perawat123`, `dewi/Admi
 
 ## Keamanan
 
-- Rahasia hanya di **Script Properties**: `SESSION_SECRET`, `EMERGENCY_*`, `FONNTE_TOKEN` (Fase 3). Tidak ada di kode, Sheets, atau frontend.
+- Rahasia hanya di **Script Properties**: `SESSION_SECRET`, `EMERGENCY_*`, `FONNTE_TOKEN` . Tidak ada di kode, Sheets, atau frontend.
 - Sandi: hash HMAC 300 iterasi + salt, perbandingan waktu-konstan, kunci 15 menit setelah 5 gagal.
 - Token sesi HMAC 12 jam (diperpanjang otomatis), dicabut saat ganti sandi / akun dinonaktifkan.
 - Berkas pasien di Drive privat, hanya bisa diambil lewat API sesuai peran. Sel Sheets dilindungi dari formula injection.
@@ -59,8 +60,32 @@ Setelah edit langsung di Sheets: jalankan `bersihkanCache` (atau `sinkronSkema` 
 ## Fungsi editor (Setup.gs)
 
 `setupAppEnvironment`, `sinkronSkema`, `pasangPemicu`, `backupHarian`, `resetSandiOwner`, `resetAksesDarurat`,
-`rotasiSecretSesi`, `simpanTokenFonnte`, `pindaiMigrasiPasien` (dry-run), `jalankanMigrasiPasien`.
+`rotasiSecretSesi`, `simpanTokenFonnte`, `isiDataContoh`, `hapusDataContoh`, `pindaiMigrasiPasien` (dry-run), `jalankanMigrasiPasien`.
 
-## Fase berikutnya
+## Data contoh
 
-Fase 2 Kasir, cicilan, kwitansi · Fase 3 WhatsApp & inventaris · Fase 4 laporan. Menunya sudah tampil dengan label "Fase".
+- Mode Demo otomatis berisi data contoh (64 pasien, jadwal, rekam medis, tagihan, cicilan, stok, WA).
+- Backend asli: jalankan `isiDataContoh` dari editor untuk mencoba semua modul, lalu `hapusDataContoh`
+  sebelum klinik mulai dipakai sungguhan (hanya menghapus data berawalan `PSN-D1…` dan turunannya).
+
+## Pembaruan v1.2.0 (Revisi 2)
+
+- **Tim Klinik**: username dan sandi akun bisa diubah (Ubah → bagian *Akun login*). Sandi baru mengakhiri semua sesi akun itu;
+  centang "Wajib ganti sandi" mengatur apakah akun diminta ganti sandi saat login berikutnya.
+- **Jadwal praktik dokter**: pilih hari praktik lalu isi jam mulai dan selesai per hari.
+- **Rekam medis**: Odontogram kini di bawah Keluhan, sebelum Objektif.
+- **Pembayaran** (Profil Klinik → tab Pembayaran): tambah, ubah, nonaktifkan, hapus metode (Tunai, Transfer/nomor rekening,
+  QRIS statis dengan gambar QR, Virtual Account, dan lainnya). Info rekening/QR tampil di Kasir saat memilih metode.
+  Metode yang sudah dipakai transaksi dinonaktifkan, tidak dihapus. Grup "Metode Pembayaran" di Master Data dipindah ke sini.
+- **Peran**: Admin, Kasir, dan Resepsionis digabung menjadi satu peran **Admin** (jabatan lama otomatis dipetakan).
+- Upgrade dari v1.1.0: tempel ulang 4 berkas backend, jalankan `sinkronSkema` (membuat tab Metode_Bayar dan menggabungkan
+  jabatan), lalu Deploy → Manage deployments → Edit → New version.
+
+## Pembaruan v1.1.0 (Revisi 1)
+
+- Rekam medis baru: kolom **Objektif** sebelum Diagnosa; biaya tindakan bawaan master tarif, bisa disesuaikan dokter,
+  otomatis jadi tagihan di Kasir dan memotong stok bahan.
+- Sidebar selalu tampil penuh (tanpa tombol sembunyi). Durasi dihapus dari form jadwal & master data (internal 30 menit).
+- Modul Kasir, Cicilan, WhatsApp, Inventaris, Laporan aktif. Cek keaslian kwitansi publik: `#/cek-kwitansi?no=…&k=…`.
+- Upgrade dari v1.0.0: tempel ulang 4 berkas backend, jalankan `sinkronSkema` (menambah kolom baru tanpa menyentuh data),
+  izinkan akses baru (UrlFetch untuk Fonnte), lalu Deploy → Manage deployments → Edit → New version.

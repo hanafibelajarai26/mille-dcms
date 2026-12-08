@@ -91,7 +91,16 @@
             return '<div><span class="no-ant">' + j.no_antrean + '</span><a class="grow" href="#/pasien/' + esc(j.pasien_id) + '" style="min-width:0"><div class="tebal trunc">' + esc(j.pasien) + '</div><div class="muted kecil trunc">' + esc(j.jam) + ' · ' + esc(j.dokter) + '</div></a>' + (telat(j) ? '<span class="badge merah">Terlambat</span>' : badgeStatus(j.status)) + '</div>';
           }).join('') + '</div>' : kosong('calendar', 'Belum ada antrean hari ini.')) +
           '</section></div>' +
-          (bisa(['owner']) ? '<div class="banner biru">' + ik('sparkles') + '<span>Kartu <b>Cicilan Jatuh Tempo</b>, <b>Stok Kritis</b>, dan grafik <b>Pemasukan vs Pengeluaran</b> aktif setelah modul Keuangan (Fase 2) dan Inventaris (Fase 3) dipasang.</span></div>' : '') +
+          (d.keu ? '<div class="dash-keu">' +
+            '<section class="kartu"><div class="kartu-head"><h2>Keuangan Hari Ini</h2><a class="btn teks kecil" href="#/kasir">Kasir</a></div><div class="stats">' +
+            stat('wallet', F.rpK(d.keu.pemasukan_hari_ini), 'Pemasukan Hari Ini', false, delta(Math.round((d.keu.pemasukan_hari_ini - d.keu.pemasukan_kemarin) / 1000), 'rb vs kemarin')) +
+            stat('receipt', d.keu.menunggu_kasir, 'Tagihan belum lunas', d.keu.menunggu_kasir > 0) + '</div></section>' +
+            '<section class="kartu"><div class="kartu-head"><h2>Cicilan Jatuh Tempo</h2><a class="btn teks kecil" href="#/cicilan">Lihat</a></div><div class="stats">' +
+            stat('credit-card', d.keu.cicilan_jatuh_tempo, '7 hari ke depan · ' + F.rpK(d.keu.cicilan_nominal)) +
+            stat('triangle-alert', d.keu.cicilan_menunggak, 'Menunggak', d.keu.cicilan_menunggak > 0) + '</div></section>' +
+            (d.keu.stok_kritis ? '<section class="kartu"><div class="kartu-head"><h2>Stok Kritis</h2><a class="btn teks kecil" href="#/inventaris">Inventaris</a></div>' +
+              (d.keu.stok_kritis.length ? '<div class="antrean-mini">' + d.keu.stok_kritis.map(function (b) { return '<div><span class="kotak-ik">' + ik('package', 'k') + '</span><div class="grow" style="min-width:0"><div class="tebal trunc">' + esc(b.nama) + '</div><div class="muted kecil">Sisa ' + b.stok + ' ' + esc(b.satuan) + ' · min ' + b.stok_min + '</div></div><span class="badge ' + (/Habis|Kedaluwarsa$/.test(b.ket) ? 'merah' : 'kuning') + '">' + esc(b.ket) + '</span></div>'; }).join('') + '</div>' : kosong('package-check', 'Semua stok aman.')) + '</section>' : '') +
+            '</div>' : '') +
           '</div>';
         ctx.nanti(function () {
           var k = $('#karusel', ctx.el), t = $$('#titikK span', ctx.el);
@@ -236,7 +245,7 @@
       judul: 'Jadwal #' + j.no_antrean,
       isi: '<div class="tumpuk"><div class="baris">' + M.avatar('', j.pasien, 'b') + '<div class="grow"><div class="h2">' + esc(j.pasien) + '</div><div class="muted kecil mono">' + esc(j.no_rm) + '</div></div>' + badgeStatus(j.status) + '</div>' +
         (j.alergi ? '<div class="banner merah">' + ik('triangle-alert') + '<span><b>Alergi:</b> ' + esc(j.alergi) + '</span></div>' : '') +
-        '<div class="list-sederhana"><div>' + ik('calendar') + '<span>' + esc(F.hariPanjang(j.tanggal)) + ', ' + esc(j.jam) + ' (' + j.durasi + ' mnt)</span></div><div>' + ik('stethoscope') + '<span>' + esc(j.dokter) + '</span></div><div>' + ik('file-heart') + '<span>' + tag(j.jenis) + ' ' + esc(namaTindakan(j.tindakan_id)) + '</span></div>' + (j.catatan ? '<div>' + ik('file-text') + '<span>' + esc(j.catatan) + '</span></div>' : '') + '</div>' +
+        '<div class="list-sederhana"><div>' + ik('calendar') + '<span>' + esc(F.hariPanjang(j.tanggal)) + ', ' + esc(j.jam) + '</span></div><div>' + ik('stethoscope') + '<span>' + esc(j.dokter) + '</span></div><div>' + ik('file-heart') + '<span>' + tag(j.jenis) + ' ' + esc(namaTindakan(j.tindakan_id)) + '</span></div>' + (j.catatan ? '<div>' + ik('file-text') + '<span>' + esc(j.catatan) + '</span></div>' : '') + '</div>' +
         '<div class="aksi-cepat"><a class="btn ghost" href="#/pasien/' + esc(j.pasien_id) + '" data-tutup>' + ik('user-round') + 'Profil</a>' + (j.wa ? '<a class="btn ghost" href="https://wa.me/' + esc(j.wa) + '" target="_blank" rel="noopener">' + ik('message-circle') + 'WA</a>' : '') + '<button class="btn ghost" data-aksi="pindah">' + ik('move-right') + 'Status</button></div>' +
         (bolehRM ? '<button class="btn penuh" data-aksi="rm">' + ik('file-heart') + 'Isi Rekam Medis Kunjungan Ini</button>' : '') +
         (bisa(['owner', 'admin']) ? '<button class="btn ghost penuh" data-aksi="edit">' + ik('pencil') + 'Ubah / Jadwal Ulang</button>' : '') + '</div>'
@@ -345,7 +354,7 @@
       var isi = $('#tabIsi', ctx.el);
       if (hs.tab === 'riwayat') {
         if (d.ringkas_saja) {
-          isi.innerHTML = '<div class="tumpuk"><div class="banner biru">' + ik('lock') + '<span>Sebagai Admin/Resepsionis, Anda melihat ringkasan (alergi & jadwal). Rekam medis lengkap hanya untuk tenaga medis.</span></div>' + (tombolRM ? '<div class="baris wrap">' + tombolRM + '</div>' : '') + '</div>';
+          isi.innerHTML = '<div class="tumpuk"><div class="banner biru">' + ik('lock') + '<span>Sebagai Admin, Anda melihat ringkasan (alergi & jadwal). Rekam medis lengkap hanya untuk tenaga medis.</span></div>' + (tombolRM ? '<div class="baris wrap">' + tombolRM + '</div>' : '') + '</div>';
         } else {
           isi.innerHTML = '<div class="tumpuk">' + (tombolRM ? '<div class="baris wrap">' + tombolRM + '</div>' : '') +
             '<div class="baris wrap"><div class="seg">' + [['semua', 'Semua', d.riwayat.length], ['baru', 'Catatan Baru', d.jumlah.baru], ['lama', 'Riwayat Lama', d.jumlah.lama]].map(function (t) { return '<button data-f="' + t[0] + '" class="' + (hs.f === t[0] ? 'aktif' : '') + '">' + t[1] + ' <span class="muted">' + t[2] + '</span></button>'; }).join('') + '</div>' +
@@ -382,7 +391,7 @@
     return '<article class="gw-item ' + (lama ? 'lama' : '') + '"><div class="baris antara wrap"><div class="baris wrap"><b class="num">' + esc(F.tgl(x.tgl_tindakan)) + '</b>' + (lama ? '<span class="badge lama">Riwayat Lama</span>' : '<span class="badge biru">Baru</span>') + '</div>' +
       (x.bisa_ubah ? '<button class="ib kecil" data-ubah-rm="' + esc(x.id) + '" aria-label="Ubah catatan">' + ik('pencil', 'k') + '</button>' : '') + '</div>' +
       '<div class="baris kecil muted" style="margin-top:6px">' + (x.dokter ? M.avatar(x.dokter_foto, x.dokter, 'k') + '<span>' + esc(x.dokter) + '</span>' : '<span>Dokter tidak tercatat</span>') + '</div>' +
-      '<dl>' + dl('Keluhan', esc(x.keluhan)) + dl('Diagnosa', esc(x.diagnosa)) + dl('Tindakan', esc(x.tindakan)) + dl('Gigi', x.gigi ? '<span class="mono">' + esc(x.gigi.split(',').join(', ')) + '</span>' : '') + dl('Catatan', esc(x.catatan)) + (lama ? dl('Sumber', esc(x.sumber)) : '') + '</dl>' +
+      '<dl>' + dl('Keluhan', esc(x.keluhan)) + dl('Objektif', esc(x.objektif)) + dl('Diagnosa', esc(x.diagnosa)) + dl('Tindakan', esc(x.tindakan)) + (x.rincian_tindakan && x.rincian_tindakan.length ? dl('Biaya', x.rincian_tindakan.map(function (r) { return esc(r.nama) + ' <span class="num">' + esc(F.rp(r.harga * (r.qty || 1))) + '</span>'; }).join('<br>')) : '') + dl('Gigi', x.gigi ? '<span class="mono">' + esc(x.gigi.split(',').join(', ')) + '</span>' : '') + dl('Catatan', esc(x.catatan)) + (lama ? dl('Sumber', esc(x.sumber)) : '') + '</dl>' +
       (x.lampiran && x.lampiran.length ? '<div class="lampiran">' + x.lampiran.map(function (l) { return '<button data-berkas="' + esc(l.id) + '" data-nama="' + esc(l.nama) + '">' + ik(/pdf/.test(l.mime) ? 'file-text' : 'image', 'k') + esc(l.nama) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="muted kecil" style="margin-top:8px">Diinput ' + esc(x.diinput_oleh) + ' · ' + esc(String(x.tgl_input).slice(0, 16)) + '</div></article>';
   }
@@ -436,15 +445,46 @@
       });
       g();
     },
-    /* Multi-pilih tindakan dari master tarif */
-    tindakan: function (wadah, kode) {
-      var pilih = {}; (kode || []).forEach(function (k) { pilih[k] = 1; });
+    /* Multi-pilih tindakan dari master tarif + harga yang bisa disesuaikan dokter */
+    tindakan: function (wadah, kode, rincianAwal) {
+      var pilih = {}, urut = [], harga = {}, tMap = {};
+      master().tindakan.forEach(function (t) { tMap[t.id] = t; });
+      (rincianAwal || []).forEach(function (r) { if (r && r.id) harga[r.id] = Number(r.harga) || 0; });
+      (kode || []).forEach(function (k) { if (!pilih[k]) { pilih[k] = 1; urut.push(k); } });
       var kat = master().kategori;
       wadah.innerHTML = '<span class="lbl">Tindakan (dari master)</span><div class="tumpuk s" style="margin-top:6px">' + kat.map(function (k) {
         var t = master().tindakan.filter(function (x) { return x.kategori_id === k.id; }); if (!t.length) return '';
         return '<div><div class="muted kecil tebal" style="margin-bottom:4px">' + esc(k.nama) + '</div><div class="baris wrap">' + t.map(function (x) { return '<button type="button" class="chip ' + (pilih[x.id] ? 'aktif' : '') + '" data-t="' + esc(x.id) + '">' + esc(x.nama) + '</button>'; }).join('') + '</div></div>';
-      }).join('') + '</div><input type="hidden" name="tindakan_kode" value="' + esc(Object.keys(pilih).join(',')) + '">';
-      wadah.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; var id = b.getAttribute('data-t'); if (pilih[id]) delete pilih[id]; else pilih[id] = 1; b.classList.toggle('aktif'); $('[name=tindakan_kode]', wadah).value = Object.keys(pilih).join(','); });
+      }).join('') + '</div><div class="rincian-tdk" id="rTdk"></div><input type="hidden" name="tindakan_kode"><input type="hidden" name="rincian_tindakan">';
+      var kotak = $('#rTdk', wadah);
+      function sinkron() {
+        $('[name=tindakan_kode]', wadah).value = urut.join(',');
+        $('[name=rincian_tindakan]', wadah).value = JSON.stringify(urut.map(function (id) { return { id: id, harga: harga[id] === undefined ? (tMap[id] ? tMap[id].tarif : 0) : harga[id] }; }));
+        var tot = 0; urut.forEach(function (id) { tot += harga[id] === undefined ? (tMap[id] ? tMap[id].tarif : 0) : harga[id]; });
+        var e = $('[data-total]', kotak); if (e) e.textContent = F.rp(tot);
+      }
+      function gambar() {
+        if (!urut.length) { kotak.innerHTML = ''; sinkron(); return; }
+        kotak.innerHTML = '<div class="lbl" style="margin:12px 0 6px">Biaya tindakan <span class="muted kecil" style="font-weight:500">· bawaan dari master tarif, boleh disesuaikan</span></div>' +
+          '<div class="list-sederhana">' + urut.map(function (id) {
+            var t = tMap[id] || { nama: id, tarif: 0 }, h = harga[id] === undefined ? t.tarif : harga[id];
+            return '<div><span class="grow">' + esc(t.nama) + (h !== t.tarif ? '<span class="muted kecil" style="display:block">Tarif master ' + esc(F.rp(t.tarif)) + '</span>' : '') + '</span>' +
+              '<label class="in-rp"><span>Rp</span><input class="in num" type="text" inputmode="numeric" data-harga="' + esc(id) + '" value="' + esc(Math.round(h).toLocaleString('id-ID')) + '" aria-label="Biaya ' + esc(t.nama) + '"></label></div>';
+          }).join('') + '<div><b class="grow">Total</b><b class="num" data-total></b></div></div>';
+        sinkron();
+      }
+      wadah.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-t]'); if (!b) return; var id = b.getAttribute('data-t');
+        if (pilih[id]) { delete pilih[id]; urut = urut.filter(function (x) { return x !== id; }); } else { pilih[id] = 1; urut.push(id); }
+        b.classList.toggle('aktif'); gambar();
+      });
+      wadah.addEventListener('input', function (e) {
+        var i = e.target.closest('[data-harga]'); if (!i) return;
+        var angka = i.value.replace(/[^\d]/g, ''); harga[i.getAttribute('data-harga')] = Number(angka) || 0;
+        var pos = i.value.length - i.selectionStart; i.value = angka ? Number(angka).toLocaleString('id-ID') : ''; try { i.setSelectionRange(i.value.length - pos, i.value.length - pos); } catch (x) { }
+        sinkron();
+      });
+      gambar();
     },
     /* Lampiran: kamera / galeri / PDF → kompres → unggah ke Drive */
     lampiran: function (wadah, jenis, refId, awal) {
@@ -519,8 +559,7 @@
           '<div class="field"><label>Jenis kunjungan *</label><select class="in" name="jenis">' + opsi(jenisL, j.jenis, 'Pilih') + '</select></div>' +
           '<div class="field"><label>Tanggal *</label><input class="in" type="date" name="tanggal" min="' + (baru ? F.hariIni() : '') + '"></div>' +
           '<div class="field"><label>Jam *</label><input class="in" type="time" name="jam" step="300"></div>' +
-          '<div class="field"><label>Rencana tindakan</label><select class="in" name="tindakan_id">' + opsi(m.tindakan.map(function (t) { return { v: t.id, l: t.nama + ' (' + t.durasi + ' mnt)' }; }), j.tindakan_id, '—') + '</select></div>' +
-          '<div class="field"><label>Durasi (menit)</label><input class="in" type="number" name="durasi" inputmode="numeric" min="5" max="480" step="5"></div></div>' +
+          '<div class="field"><label>Rencana tindakan</label><select class="in" name="tindakan_id">' + opsi(m.tindakan.map(function (t) { return { v: t.id, l: t.nama }; }), j.tindakan_id, '—') + '</select></div></div>' +
           '<div class="field"><label>Catatan</label><input class="in" name="catatan" placeholder="mis. Kontrol #4, ganti karet"></div></form>',
         tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: baru ? 'Simpan Jadwal' : 'Simpan', ikon: 'check', aksi: function (api, btn) {
           var f = M.ambilForm(api.body); f.id = j.id || '';
@@ -530,9 +569,8 @@
           }).catch(function () { });
         } }],
         saatBuka: function (b) {
-          M.isiForm(b, { tanggal: j.tanggal || F.hariIni(), jam: j.jam || '', durasi: j.durasi || 30, catatan: j.catatan || '' });
+          M.isiForm(b, { tanggal: j.tanggal || F.hariIni(), jam: j.jam || '', catatan: j.catatan || '' });
           Komp.pilihPasien($('#fjP', b), j.pasien_id ? (j._pasien || { id: j.pasien_id, nama: j.pasien, no_rm: j.no_rm, alergi: j.alergi }) : null);
-          $('[name=tindakan_id]', b).onchange = function () { var t = m.tindakan.filter(function (x) { return x.id === this.value; }, this)[0]; if (t) $('[name=durasi]', b).value = t.durasi; };
         }
       });
     },
@@ -551,6 +589,7 @@
         (scan ? '' :
           (!lama ? '<div class="field"><label>Keluhan</label><textarea class="in" name="keluhan" rows="2"></textarea></div>' : '') +
           '<div class="field" data-f="gigi"><div id="odo"></div></div>' +
+          (!lama ? '<div class="field"><label>Objektif</label><textarea class="in" name="objektif" rows="2" placeholder="Hasil pemeriksaan klinis, mis. karies profunda 36, perkusi (+), tekanan (-)"></textarea></div>' : '') +
           '<div class="field"><label>Diagnosa</label><textarea class="in" name="diagnosa" rows="2"></textarea></div>' +
           (!lama ? '<div class="field" data-f="tindakan_kode"><div id="tdk"></div></div>' : '') +
           '<div class="field"><label>' + (lama ? 'Tindakan' : 'Uraian tindakan (opsional)') + '</label><textarea class="in" name="tindakan" rows="2" placeholder="' + (lama ? 'mis. Perawatan saluran akar' : 'Kosongkan untuk memakai nama dari master') + '"></textarea></div>') +
@@ -562,16 +601,16 @@
           var f = M.ambilForm(api.body);
           var data = { id: x.id || '', pasien_id: p.id, jenis: lama ? 'Riwayat Lama' : 'Baru', jadwal_id: x.jadwal_id || '', hanya_scan: scan,
             tgl_tindakan: f.tgl_tindakan || '', dokter_id: f.dokter_id === '__lain' ? '' : (f.dokter_id || ''), dokter_nama_tertulis: f.dokter_id === '__lain' ? f.dokter_nama_tertulis : '',
-            keluhan: f.keluhan, diagnosa: f.diagnosa, tindakan: f.tindakan, tindakan_kode: (f.tindakan_kode || '').split(',').filter(Boolean), gigi: f.gigi, catatan: f.catatan, sumber: f.sumber, lampiran: JSON.parse(f.lampiran || '[]') };
+            keluhan: f.keluhan, objektif: f.objektif || '', diagnosa: f.diagnosa, rincian_tindakan: JSON.parse(f.rincian_tindakan || '[]'), tindakan: f.tindakan, tindakan_kode: (f.tindakan_kode || '').split(',').filter(Boolean), gigi: f.gigi, catatan: f.catatan, sumber: f.sumber, lampiran: JSON.parse(f.lampiran || '[]') };
           UI.kirim(btn, api.body, function () { return T('rm.simpan', { data: data }, { sesudah: [['pasien.get', { id: p.id }]] }); }).then(function () {
             api.tutup(); UI.toast(lama ? 'Riwayat lama tersimpan.' : 'Rekam medis tersimpan.');
             if (Router.saatIni.id === 'pasien' && Router.saatIni.param[0] === p.id) Router.muatUlang(); else Router.ke('#/pasien/' + p.id);
           }).catch(function () { });
         } }],
         saatBuka: function (b) {
-          M.isiForm(b, { keluhan: x.keluhan, diagnosa: x.diagnosa, tindakan: baru ? '' : x.tindakan, catatan: x.catatan, dokter_nama_tertulis: x.dokter_nama_tertulis });
+          M.isiForm(b, { keluhan: x.keluhan, objektif: x.objektif, diagnosa: x.diagnosa, tindakan: baru ? '' : x.tindakan, catatan: x.catatan, dokter_nama_tertulis: x.dokter_nama_tertulis });
           if ($('#odo', b)) Komp.odontogram($('#odo', b), x.gigi);
-          if ($('#tdk', b)) Komp.tindakan($('#tdk', b), x.tindakan_kode);
+          if ($('#tdk', b)) Komp.tindakan($('#tdk', b), x.tindakan_kode, x.rincian_tindakan);
           Komp.lampiran($('#lamp', b), lama ? 'riwayat_lama' : 'pasien', p.id, x.lampiran);
           if (lama) {
             var t = $('#tglL', b), h = $('[name=tgl_tindakan]', b); t.value = x.tgl_tindakan || ''; h.value = x.tgl_tindakan || '';
