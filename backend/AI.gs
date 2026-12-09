@@ -397,6 +397,25 @@ function apiAiIsi_(ctx, d) {
   return aiIsiData_({ teks: d.teks, gambar: gambar, mime: d.mime, jenis: d.jenis });
 }
 
+/* ======================= v1.4.0: BUAT TEMPLATE WHATSAPP DENGAN AI ======================= */
+/** d: { tujuan, nada } → { nama, isi, penyedia, model }. Hasil hanya mengisi editor; disimpan lewat wa.templateSimpan. */
+function apiAiTemplateWA_(ctx, d) {
+  var tujuan = aiTeks_(d.tujuan, 600), nada = aiTeks_(d.nada, 40) || 'ramah dan sopan';
+  if (tujuan.length < 5) throw galat_('VALIDATION', 'Tulis dulu tujuan pesannya, mis. "ucapan selamat ulang tahun dan promo scaling".');
+  var klinik = ''; DB.all('Pengaturan').forEach(function (r) { if (r.id === 'nama_klinik') klinik = r.nilai; });
+  var prompt = 'Anda copywriter klinik gigi "' + (klinik || 'Mille Dental Care') + '" di Indonesia. Buat SATU template pesan WhatsApp untuk pasien.\n' +
+    'Tujuan pesan: ' + tujuan + '\nNada: ' + nada + '.\n' +
+    'ATURAN: Bahasa Indonesia yang baik, singkat (maks. 600 karakter), tanpa janji medis berlebihan, tanpa tautan palsu. ' +
+    'Pakai variabel persis seperti ini bila perlu: {nama} (nama depan pasien), {nama_klinik}. Jangan mengarang variabel lain. Boleh pakai *tebal* ala WhatsApp dan 1–2 emoji.\n' +
+    'Balas HANYA JSON: {"nama":"judul template singkat (maks 40 karakter)","isi":"teks pesan"}';
+  var h;
+  try { h = aiJalankan_(prompt, { json: true, maxToken: 800 }); }
+  catch (e) { var g = galat_('AI_GAGAL', e.message); g.percobaan = e.percobaan; throw g; }
+  var x = h.data || {}, isi = aiTeks_(x.isi, 1000);
+  if (isi.length < 10) throw galat_('AI_GAGAL', 'AI tidak menghasilkan pesan. Coba ulangi dengan tujuan yang lebih jelas.');
+  return { nama: aiTeks_(x.nama, 60) || aiPotong_(tujuan, 40), isi: isi, penyedia: h.penyedia, model: h.model };
+}
+
 /** Daftarkan aksi ai.* ke registry CC.A (dipanggil dari daftarAksiIntegrasi_). */
 function aiDaftarAksi_() {
   var O = ['owner'];
@@ -408,6 +427,7 @@ function aiDaftarAksi_() {
   CC.A['ai.hapus'] = { roles: O, tulis: true, fn: apiAiHapus_ };
   CC.A['ai.uji'] = { roles: O, fn: apiAiUji_ };
   CC.A['ai.isi'] = { roles: AI_PERAN_ISI, fn: apiAiIsi_ };
+  CC.A['ai.templateWA'] = { roles: ['owner', 'admin'], fn: apiAiTemplateWA_ };
 }
 /** Pemicu berkala (opsional): salin statistik pemakaian dari Properties ke sheet. */
 function aiFlushPemakaian_() {

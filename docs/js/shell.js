@@ -133,7 +133,7 @@
         '<button class="ib btn-menu-m" id="btnMenu" aria-label="Buka menu">' + ik('menu') + '</button>' +
         '<a class="brand-m" href="#/dashboard" id="brandM"></a>' +
         '<div class="sapa" id="sapa"></div>' +
-        '<div class="ac" style="margin-left:auto"><label class="cari-pil" id="cariPil">' + ik('search') + '<input id="cariG" type="search" placeholder="Cari pasien, No. RM, WA…" autocomplete="off" aria-label="Cari pasien"></label><div class="ac-list hidden" id="cariHasil"></div></div>' +
+        '<div class="ac" style="margin-left:auto"><label class="cari-pil" id="cariPil">' + ik('search') + '<input id="cariG" type="search" data-cari placeholder="Cari pasien, No. RM, WA…" autocomplete="off" aria-label="Cari pasien"></label><div class="ac-list hidden" id="cariHasil"></div></div>' +
         '<button class="ib btn-cari-m" id="btnCariM" aria-label="Cari">' + ik('search') + '</button>' +
         '<button class="ib" id="btnTema" aria-label="Ganti tema">' + ik(this.tema === 'gelap' ? 'sun' : 'moon') + '</button>' +
         '<button class="ib" id="btnNotif" aria-label="Notifikasi">' + ik('bell') + '<span class="titik hidden" id="titikNotif"></span></button>' +
@@ -144,12 +144,43 @@
       this.gambarMenu();
       this.pasangEvent();
       this.prefetchPeran();
+      this.pantauKasir();
+    },
+    /* v1.4.0: notifikasi menu Kasir — badge + pemberitahuan saat ada pasien baru berstatus "Menunggu Kasir" */
+    pantauKasir: function () {
+      var self = this; clearInterval(W._pollKasir); clearTimeout(W._awalKasir);
+      if (!Sesi.boot || !Sesi.boot.menu.some(function (m) { return m.id === 'kasir'; })) return;
+      var kenal = null;
+      var cek = function () {
+        if (D.hidden || !Sesi.me || !$('#sb')) return;
+        API.panggil('kasir.notif', {}, { diam: true }).then(function (r) {
+          var baru = kenal ? r.menunggu.filter(function (m) { return !kenal[m.jadwal_id]; }) : [];
+          kenal = {}; r.menunggu.forEach(function (m) { kenal[m.jadwal_id] = 1; });
+          self.badgeKasir(r.jumlah);
+          if (!baru.length) return;
+          var nama = baru.map(function (m) { return m.pasien; }), diKasir = Router.saatIni && Router.saatIni.id === 'kasir';
+          UI.toast((nama.length > 2 ? nama.slice(0, 2).join(', ') + ' +' + (nama.length - 2) : nama.join(' & ')) + ' menunggu di Kasir.', 'info', diKasir ? null : { label: 'Buka Kasir', fn: function () { Router.ke('#/kasir'); } });
+          if (diKasir && !UI.adaSheet()) Router.muatUlang();
+        }).catch(function () { });
+      };
+      W._awalKasir = setTimeout(cek, 2500);
+      W._pollKasir = setInterval(cek, 45000);
+      if (!W._visKasir) { W._visKasir = true; D.addEventListener('visibilitychange', function () { if (!D.hidden && Shell._cekKasir) Shell._cekKasir(); }); }
+      this._cekKasir = cek;
+    },
+    badgeKasir: function (n) {
+      if (Sesi.boot) { Sesi.boot.badge = Sesi.boot.badge || {}; Sesi.boot.badge.kasir = n; }
+      $$('#sb .nav-a[data-id="kasir"], #bawahnav a[data-id="kasir"]').forEach(function (a) {
+        var lama = $('.jml-kasir', a); if (lama) a.removeChild(lama);
+        if (n > 0) a.insertAdjacentHTML('beforeend', jmlKasir({ badge: { kasir: n } }));
+      });
+      var t = $('#titikNotif'); if (t && n > 0) t.classList.remove('hidden');
     },
     gambarMenu: function () {
       var b = Sesi.boot, me = b.me, k = b.klinik, self = this;
       var logo = '<span class="logo-kotak k">' + (k.logo ? '<img src="' + esc(k.logo) + '" alt="" referrerpolicy="no-referrer">' : esc(F.inisial(k.nama))) + '</span>';
       var item = function (m) {
-        var jml = m.id === 'jadwal' && b.badge && b.badge.jadwal ? '<span class="jml">' + b.badge.jadwal + '</span>' : '';
+        var jml = m.id === 'jadwal' && b.badge && b.badge.jadwal ? '<span class="jml">' + b.badge.jadwal + '</span>' : m.id === 'kasir' ? jmlKasir(b) : '';
         return '<a class="nav-a" href="#/' + m.id + '" data-id="' + m.id + '" data-label="' + esc(m.label) + '">' + ik(m.ikon) + '<span class="sb-teks">' + esc(m.label) + '</span>' + (m.fase ? '<span class="fase">' + LBL_FASE[m.fase] + '</span>' : jml) + '</a>';
       };
       var utama = b.menu.filter(function (m) { return !m.grup; }), atur = b.menu.filter(function (m) { return m.grup === 'pengaturan'; });
@@ -171,7 +202,7 @@
       var peta = {}; b.menu.forEach(function (m) { peta[m.id] = m; });
       var bawah = (b.bawah || []).filter(function (id) { return peta[id]; }).map(function (id) {
         var m = peta[id], lbl = { dashboard: 'Beranda' }[id] || m.label;
-        var jml = id === 'jadwal' && b.badge && b.badge.jadwal ? '<span class="jml">' + b.badge.jadwal + '</span>' : '';
+        var jml = id === 'jadwal' && b.badge && b.badge.jadwal ? '<span class="jml">' + b.badge.jadwal + '</span>' : id === 'kasir' ? jmlKasir(b) : '';
         return '<a href="#/' + id + '" data-id="' + id + '"><span class="pil">' + ik(m.ikon) + '</span>' + esc(lbl) + jml + '</a>';
       }).join('');
       $('#bawahnav').innerHTML = bawah + '<button id="btnLainnya" data-id="__lain"><span class="pil">' + ik('grid-2x2') + '</span>Lainnya</button>';
@@ -293,7 +324,7 @@
         var baris = [];
         if (telat.length) baris.push(['triangle-alert', telat.length + ' pasien terlambat dari jam janji', '#/jadwal']);
         if (belum.length) baris.push(['calendar', belum.length + ' pasien belum hadir hari ini', '#/jadwal']);
-        if (kasir.length) baris.push(['receipt', kasir.length + ' pasien menunggu kasir', '#/jadwal?status=Menunggu Kasir']);
+        if (kasir.length) baris.push(['receipt', kasir.length + ' pasien menunggu kasir', b.menu.some(function (m) { return m.id === 'kasir'; }) ? '#/kasir' : '#/jadwal?status=Menunggu Kasir']);
         UI.sheet({ judul: 'Notifikasi', isi: baris.length ? '<div class="list-sederhana">' + baris.map(function (x) { return '<div><a class="baris grow" href="' + x[2] + '" data-tutup style="min-height:44px">' + ik(x[0]) + '<span class="grow">' + esc(x[1]) + '</span>' + ik('chevron-right', 'k') + '</a></div>'; }).join('') + '</div>' : '<div class="kosong"><div class="bulat">' + ik('bell', 'b') + '</div>Tidak ada notifikasi baru.</div>' });
       }).catch(UI.galat);
     },
@@ -309,6 +340,7 @@
       Data.prefetch(daftar);
     }
   };
+  function jmlKasir(b) { var n = b.badge && b.badge.kasir; return n ? '<span class="jml jml-kasir" title="' + n + ' pasien menunggu kasir">' + n + '</span>' : ''; }
   function muatSkrip(src) { return new Promise(function (ok, gagal) { var s = D.createElement('script'); s.src = src; s.onload = ok; s.onerror = gagal; D.head.appendChild(s); }); }
 
   W.Shell = Shell;

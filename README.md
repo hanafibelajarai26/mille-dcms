@@ -1,9 +1,10 @@
-# Mille Dental Care Management System (MDCMS) v1.3.0
+# Mille Dental Care Management System (MDCMS) v1.4.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
 inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
+v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 
 ```
 Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps Script (REST JSON)  ──▶  Google Sheets + Drive
@@ -17,7 +18,7 @@ Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps 
 | `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
 | `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
 | `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
-| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) |
+| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji) |
 
 ## Pemasangan
 
@@ -55,6 +56,7 @@ login → dashboard 1 panggilan, simpan + muat ulang daftar 1 panggilan (`_sesud
 node tools/build.js        # setelah mengubah shared/logika.js atau aset
 node tests/uji-backend.js    # 188 uji
 node tests/uji-integrasi.js  # 93 uji integrasi
+node tests/uji-v140.js       # 65 uji revisi v1.4.0
 ```
 
 Setelah mengubah backend: Apps Script → Deploy → Manage deployments → Edit → New version.
@@ -108,3 +110,24 @@ Menu baru **Pengaturan → Integrasi** (khusus Owner), lima tab: Ringkasan, Logi
   Catatan/foto ke bot → AI merapikan → tombol ✅ Simpan. Dokter = Rekam Medis Baru (tagihan & stok ikut), Owner/perawat = Riwayat Lama,
   Owner/Admin/dokter = pasien baru. Chat yang tidak terdaftar hanya dibalas Chat ID-nya.
 - Skema: kolom `email` di `Pengguna`, tab baru `Pengaturan_AI`. Setelah memperbarui kode jalankan `sinkronSkema` sekali.
+
+## Pembaruan v1.4.0 (revisi 11 poin)
+
+1. **Template WhatsApp kustom**: menu WhatsApp → tab Template → *Tambah template* / *Buat dengan AI* (tombol AI muncul bila penyedia AI aktif).
+   Template kustom bisa diubah & dihapus, dipakai lewat *Pesan bebas → Pakai template*. `{nama}` dan `{nama_klinik}` terisi otomatis.
+2. **Kolom pencarian pasien** tidak lagi terisi otomatis oleh peramban (mis. tulisan "owner").
+3. **Status jadwal otomatis**: dokter menyimpan rekam medis baru → kartu pasien hari itu pindah ke *Menunggu Kasir*
+   (tanpa biaya → langsung *Selesai*). Tagihan lunas → *Selesai*.
+4. **Notifikasi Kasir**: angka merah di menu Kasir + pemberitahuan "… menunggu di Kasir" (dicek tiap 45 detik).
+5. **Kwitansi + ucapan terima kasih via WhatsApp** setelah pembayaran (tagihan & cicilan): mode otomatis → antrean Fonnte;
+   mode semi → WhatsApp langsung terbuka berisi kwitansi. Bisa dimatikan di Integrasi → WhatsApp (notifikasi "Terima kasih & kwitansi").
+6. Kolom **Rencana tindakan** dihapus dari formulir jadwal (data lama tetap tersimpan).
+7. **Dokter hanya melihat** data pasien (tombol ubah disembunyikan, server menolak perubahan). Dokter tetap bisa mendaftarkan pasien baru.
+8. Kasir: tombol bulat **Tagihan Manual** di kanan bawah dihapus; tombol di atas tetap.
+9. Kasir: klik **Bayar** → tampil **Tagihan** dulu (rincian, diskon, total) → klik **Bayar** lagi → **Terima Pembayaran**.
+10. **Logo bank**: pilihan bank Indonesia beserta logonya di Profil Klinik → Pembayaran (Transfer/VA), terdeteksi otomatis dari nama metode
+    atau nomor rekening (15 digit → BRI, 13 digit → Mandiri). Logo tampil di daftar metode dan saat Terima Pembayaran.
+11. Kasir: daftar *Menunggu Kasir* tidak lagi punya tombol **Buat tagihan**.
+
+Upgrade dari v1.3.0: tempel ulang 6 berkas backend, jalankan `sinkronSkema` (kolom baru `Template_WA.nama`, `Metode_Bayar.bank`),
+lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` ke GitHub.

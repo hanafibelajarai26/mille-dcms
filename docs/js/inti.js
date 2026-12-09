@@ -45,7 +45,7 @@
   /* ---------------- Klien API ---------------- */
   var BACA = {};
   function aksiBaca(s) { s.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-  aksiBaca('auth.boot dash.data pasien.list pasien.cari pasien.get rm.list jadwal.list master.list tim.list klinik.get audit.list berkas.ambil modul.status');
+  aksiBaca('auth.boot dash.data pasien.list pasien.cari pasien.get rm.list jadwal.list master.list tim.list klinik.get audit.list berkas.ambil modul.status kasir.notif');
   function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
   ApiError.prototype = Object.create(Error.prototype);
 
@@ -378,6 +378,24 @@
       i.onchange = function () { ok(Array.prototype.slice.call(i.files || [])); }; i.click();
     });
   }
+
+  /* v1.4.0: cegah isian otomatis peramban (mis. username "owner") masuk ke kolom pencarian pasien.
+     Nilai yang muncul tanpa ketikan/tempel pengguna dikembalikan ke nilai awal kolom. */
+  var SEL_CARI = 'input[type=search], input[data-cari], #acP';
+  function kolomCari(el) { return !!(el && el.matches && el.matches(SEL_CARI)); }
+  function baruDiketik(el) { return el._ketik && Date.now() - el._ketik < 1500; }
+  ['keydown', 'paste', 'cut', 'drop', 'compositionstart', 'compositionupdate'].forEach(function (ev) {
+    D.addEventListener(ev, function (e) { if (kolomCari(e.target)) e.target._ketik = Date.now(); }, true);
+  });
+  D.addEventListener('input', function (e) {
+    var el = e.target; if (!kolomCari(el) || !el.value || baruDiketik(el)) return;
+    if (e.inputType && e.inputType !== 'insertReplacementText') return;            // ketikan / dikte yang sah
+    el.value = el.defaultValue || ''; e.stopImmediatePropagation();
+  }, true);
+  D.addEventListener('animationstart', function (e) {                             // :-webkit-autofill (lihat app.css)
+    var el = e.target; if (e.animationName !== 'mdIsiOtomatis' || !kolomCari(el) || baruDiketik(el)) return;
+    setTimeout(function () { el.value = el.defaultValue || ''; }, 0);
+  }, true);
 
   W.MD = { $: $, $$: $$, esc: esc, ik: ik, F: F, avatar: avatar, debounce: debounce, jeda: jeda, hashData: hashData, ambilForm: ambilForm, isiForm: isiForm, tampilGalat: tampilGalat, kompres: kompres, pilihBerkas: pilihBerkas, ApiError: ApiError };
   W.API = API; W.Data = Data; W.Q = Q; W.T = T; W.Sesi = Sesi; W.Router = Router; W.Halaman = Halaman; W.UI = UI; W.Muat = Muat; W.aksiBaca = aksiBaca;

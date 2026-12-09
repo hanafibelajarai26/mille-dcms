@@ -384,6 +384,10 @@
     CC.A['ai.hapus'] = { roles: O, tulis: true, fn: function (c, d) { db().remove('Pengaturan_AI', d.id); env().setProp('AI_KEY_' + d.id, ''); return { pesan: 'Penyedia dihapus.' }; } };
     CC.A['ai.uji'] = { roles: O, fn: function (c, d) { var p = daftar().filter(function (x) { return x.id === d.id; })[0]; if (!p.punyaKunci) throw galat('Kunci API belum diisi.'); return { ms: 420, model: p.model, pesan: p.penyedia + ' · ' + p.model + ' tersambung (demo, 420 ms).' }; } };
     CC.A['ai.isi'] = { roles: ['owner', 'dokter', 'perawat', 'admin'], fn: function (c, d) { return isiDemo(String(d.teks || ''), d.jenis); } };
+    CC.A['ai.templateWA'] = { roles: ['owner', 'admin'], fn: function (c, d) {          // v1.4.0 (demo: tanpa AI sungguhan)
+      var tujuan = String(d.tujuan || '').trim(); if (tujuan.length < 5) throw galat('Tulis dulu tujuan pesannya.');
+      return { nama: tujuan.slice(0, 40), isi: 'Halo {nama} 😊\n\n' + tujuan.charAt(0).toUpperCase() + tujuan.slice(1) + '.\n\nInfo & reservasi cukup balas pesan ini.\nSalam hangat,\n*{nama_klinik}*', penyedia: 'Demo (tanpa AI)', model: 'contoh' };
+    } };
     CC.A['integrasi.ujiWA'] = { roles: O, fn: function (c, d) { return { perangkat: '6281200000000', status: 'connect', kuota: '1000', aktif_sampai: '-', terkirim: !!d.kirim_ke, pesan: 'Mode Demo: koneksi Fonnte disimulasikan' + (d.kirim_ke ? ', pesan tes tidak benar-benar dikirim.' : '.') }; } };
     CC.A['integrasi.tgPasang'] = { roles: O, fn: function () { throw galat('Mode Demo: bot Telegram butuh backend Apps Script asli.'); } };
     CC.A['integrasi.tgInfo'] = { roles: O, fn: function () { return { bot: 'demo_bot', webhook: false, tertunda: 0, galat: 'Mode Demo' }; } };

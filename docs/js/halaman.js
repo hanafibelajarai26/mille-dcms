@@ -300,7 +300,7 @@
       if (ctx.basi()) return;
       var items = [].concat.apply([], hs.map(function (x) { return x.items; })), total = hs[0].total;
       ctx.el.innerHTML = '<div class="hal-head"><div><div class="h1">Pasien</div><div class="sub">' + total.toLocaleString('id-ID') + ' pasien' + (h.q ? ' cocok dengan "' + esc(h.q) + '"' : ' terdaftar') + '</div></div>' + (bisa(['owner', 'admin', 'dokter']) ? '<button class="btn" data-baru>' + ik('user-plus') + 'Pasien Baru</button>' : '') + '</div>' +
-        '<div class="tumpuk s" style="margin-bottom:12px"><label class="cari-pil">' + ik('search') + '<input id="pCari" type="search" placeholder="Nama, No. RM, No. RM lama, WA, NIK…" value="' + esc(h.q) + '" autocomplete="off"></label>' +
+        '<div class="tumpuk s" style="margin-bottom:12px"><label class="cari-pil">' + ik('search') + '<input id="pCari" type="search" data-cari placeholder="Nama, No. RM, No. RM lama, WA, NIK…" value="' + esc(h.q) + '" autocomplete="off"></label>' +
         '<div class="chips">' + [['', 'Semua'], ['lama', 'Pasien Lama'], ['alergi', 'Ada Alergi']].map(function (f) { return '<button class="chip ' + (h.filter === f[0] ? 'aktif' : '') + '" data-filter="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
         (items.length ? '<div class="kartu rapat"><div class="tabel-wrap"><table class="tabel kartu-m"><thead><tr><th>Pasien</th><th>No. RM</th><th>Umur</th><th>WhatsApp</th><th>Kunjungan terakhir</th><th></th></tr></thead><tbody>' +
           items.map(function (p) {
@@ -345,7 +345,7 @@
         '<div class="tumpuk">' +
         '<section class="kartu tumpuk"><div class="pasien-head">' + M.avatar('', p.nama, 'b') + '<div class="grow" style="min-width:0"><div class="h1" style="font-size:22px;line-height:28px">' + esc(p.nama) + '</div>' +
         '<div class="baris wrap kecil muted" style="margin-top:4px"><span class="mono">' + esc(p.no_rm) + '</span>' + (p.pasien_lama ? '<span class="badge lama">Pasien lama' + (p.no_rm_lama ? ' · RM ' + esc(p.no_rm_lama) : '') + '</span>' : '') + '<span>' + (p.umur != null ? p.umur + ' tahun' : 'Umur -') + (p.jk ? ' · ' + (p.jk === 'L' ? 'Laki-laki' : 'Perempuan') : '') + '</span>' + (p.optout_wa ? '<span class="badge">Opt-out WA</span>' : '') + '</div></div>' +
-        (bisa(['owner', 'admin', 'dokter']) ? '<button class="ib" data-edit aria-label="Ubah data pasien">' + ik('pencil') + '</button>' : '') + '</div>' +
+        (bisa(['owner', 'admin']) ? '<button class="ib" data-edit aria-label="Ubah data pasien">' + ik('pencil') + '</button>' : '') + '</div>' +
         (p.alergi ? '<div class="banner merah">' + ik('triangle-alert') + '<span><b>Alergi / kondisi medis:</b> ' + esc(p.alergi) + '</span></div>' : '') +
         '<div class="aksi-cepat">' + (p.wa ? '<a class="btn ghost" href="tel:+' + esc(p.wa) + '">' + ik('phone') + 'Telepon</a><a class="btn ghost" href="https://wa.me/' + esc(p.wa) + '" target="_blank" rel="noopener">' + ik('message-circle') + 'WhatsApp</a>' : '') +
         (bisa(['owner', 'admin']) ? '<button class="btn ghost" data-jadwalkan>' + ik('calendar-plus') + 'Jadwalkan</button>' : '') + '</div></section>' +
@@ -412,7 +412,7 @@
       var self = this;
       function gambar(p) {
         if (p) { wadah.innerHTML = '<input type="hidden" name="pasien_id" value="' + esc(p.id) + '"><div class="terpilih">' + M.avatar('', p.nama, 'k') + '<div class="grow"><b>' + esc(p.nama) + '</b><div class="muted kecil mono">' + esc(p.no_rm) + '</div></div>' + (p.alergi ? '<span class="badge merah">Alergi</span>' : '') + '<button type="button" class="ib kecil" data-ganti aria-label="Ganti pasien">' + ik('x', 'k') + '</button></div>'; $('[data-ganti]', wadah).onclick = function () { gambar(null); }; return; }
-        wadah.innerHTML = '<input type="hidden" name="pasien_id" value=""><div class="ac"><div class="in-ikon">' + ik('search') + '<input class="in" id="acP" placeholder="Ketik nama / No. RM / WA" autocomplete="off"></div><div class="ac-list hidden" id="acL"></div></div>';
+        wadah.innerHTML = '<input type="hidden" name="pasien_id" value=""><div class="ac"><div class="in-ikon">' + ik('search') + '<input class="in" id="acP" placeholder="Ketik nama / No. RM / WA" autocomplete="off" data-cari></div><div class="ac-list hidden" id="acL"></div></div>';
         var inp = $('#acP', wadah), list = $('#acL', wadah), hasil = [];
         inp.addEventListener('input', M.debounce(function () {
           var q = inp.value.trim(); if (q.length < 2) { list.classList.add('hidden'); return; }
@@ -560,7 +560,7 @@
           '<div class="field"><label>Jenis kunjungan *</label><select class="in" name="jenis">' + opsi(jenisL, j.jenis, 'Pilih') + '</select></div>' +
           '<div class="field"><label>Tanggal *</label><input class="in" type="date" name="tanggal" min="' + (baru ? F.hariIni() : '') + '"></div>' +
           '<div class="field"><label>Jam *</label><input class="in" type="time" name="jam" step="300"></div>' +
-          '<div class="field"><label>Rencana tindakan</label><select class="in" name="tindakan_id">' + opsi(m.tindakan.map(function (t) { return { v: t.id, l: t.nama }; }), j.tindakan_id, '—') + '</select></div></div>' +
+          '</div>' +
           '<div class="field"><label>Catatan</label><input class="in" name="catatan" placeholder="mis. Kontrol #4, ganti karet"></div></form>',
         tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: baru ? 'Simpan Jadwal' : 'Simpan', ikon: 'check', aksi: function (api, btn) {
           var f = M.ambilForm(api.body); f.id = j.id || '';

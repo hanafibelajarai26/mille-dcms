@@ -403,3 +403,13 @@ svg.grafik text { font-family: var(--font); fill: var(--muted); font-size: 10px;
 .praktik .saklar { margin: 0; }
 /* Revisi 2: pembayaran */
 #fbMetode { flex-wrap: wrap; border-radius: 18px; }
+/* v1.4.0: deteksi isian otomatis peramban di kolom pencarian (ditangani inti.js) */
+input[type=search]:-webkit-autofill, input[data-cari]:-webkit-autofill, #acP:-webkit-autofill { animation-name: mdIsiOtomatis; animation-duration: 1ms; }
+@keyframes mdIsiOtomatis { from { opacity: 1; } to { opacity: 1; } }
+.jml.jml-kasir { background: var(--danger, #D9534F); color: #fff; }
+/* v1.4.0: logo bank */
+.logo-bank { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 24px; padding: 0 7px; border-radius: 6px; font-weight: 800; font-size: 11px; letter-spacing: .02em; line-height: 1; white-space: nowrap; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); font-style: italic; }
+.logo-bank.besar { min-width: 58px; height: 40px; border-radius: 10px; font-size: 14px; padding: 0 9px; }
+.pilih-bank { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 214px; overflow: auto; padding: 2px; }
+.pilih-bank button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.pilih-bank button.aktif { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }

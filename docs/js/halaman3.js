@@ -94,13 +94,26 @@
   /* =====================================================================
    * FORM BAYAR (tagihan & cicilan) + unggah bukti
    * ===================================================================== */
+  var waKw = '';           // mode kirim kwitansi WA setelah bayar: 'semi' | 'otomatis' | ''
   function formBayar(o) {
-    // o: { judul, pasien, rincianHtml, total, sisa, bisaDiskon, diskon, subtotal, cicilan, aksi(data) → Promise }
-    Q('metode.list', {}).then(function (d) { bukaFormBayar(o, d.items.filter(function (m) { return m.aktif; })); }).catch(UI.galat);
+    // o: { judul, pasien, rincianHtml, total, sisa, bisaDiskon, diskon, subtotal, cicilan, wa, aksi(data) → Promise }
+    Q('metode.list', {}).then(function (d) { waKw = d.wa_kwitansi || ''; bukaFormBayar(o, d.items.filter(function (m) { return m.aktif; })); }).catch(UI.galat);
+  }
+  /* v1.4.0: kwitansi + ucapan terima kasih via WhatsApp setelah pembayaran */
+  function kwitansiWA(wa, w) {
+    if (!wa || !wa.url) { if (w) w.close(); }
+    if (!wa) return;
+    if (wa.mode === 'otomatis') { setTimeout(function () { UI.toast(wa.antre ? 'Kwitansi & ucapan terima kasih masuk antrean WhatsApp otomatis.' : 'Kwitansi WhatsApp sudah pernah dikirim.', 'info'); }, 1800); return; }
+    if (wa.url) {
+      if (w) { w.location.href = wa.url; return; }
+      setTimeout(function () { UI.toast('Kirim kwitansi ke WhatsApp ' + (wa.pasien || 'pasien') + '?', 'info', { label: 'Buka WhatsApp', fn: function () { W.open(wa.url, '_blank', 'noopener'); } }); }, 1800);
+      return;
+    }
+    if (wa.alasan) setTimeout(function () { UI.toast(wa.alasan, 'info'); }, 1800);
   }
   function infoMetode(m) {
     if (!m || (!m.nomor && !m.qr && !m.catatan && !m.atas_nama)) return '';
-    return '<div class="baris" style="align-items:flex-start;gap:12px">' +
+    return '<div class="baris" style="align-items:flex-start;gap:12px">' + (m.bank && W.logoBank ? W.logoBank(m.bank) : '') +
       (m.qr ? '<a href="' + esc(m.qr) + '" target="_blank" rel="noopener"><img src="' + esc(m.qr) + '" alt="QR ' + esc(m.nama) + '" referrerpolicy="no-referrer" style="width:132px;height:132px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--border);padding:6px"></a>' : '') +
       '<div class="tumpuk s" style="min-width:0">' + (m.nomor ? '<div class="baris"><b class="mono" style="font-size:16px">' + esc(m.nomor) + '</b><button type="button" class="ib kecil" data-salin="' + esc(m.nomor) + '" aria-label="Salin nomor">' + ik('copy', 'k') + '</button></div>' : '') +
       (m.atas_nama ? '<div class="muted kecil">a.n. ' + esc(m.atas_nama) + '</div>' : '') + (m.catatan ? '<div class="muted kecil">' + esc(m.catatan) + '</div>' : '') + '</div></div>';
@@ -119,13 +132,17 @@
     UI.sheet({
       judul: o.judul || 'Terima Pembayaran', isi: isi,
       tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: 'Simpan pembayaran', ikon: 'check', kelas: 'hijau', aksi: function (api, btn) {
-        var f = M.ambilForm(api.body), d = { metode: f.metode, bukti: bukti };
+        var f = M.ambilForm(api.body), d = { metode: f.metode, bukti: bukti, app_url: location.origin + location.pathname };
         if (!o.cicilan) d.nominal = angka(f.nominal);
         if (o.bisaDiskon) d.diskon = angka(f.diskon);
+        if (o.diskonTetap != null) d.diskon = o.diskonTetap;
+        // v1.4.0: mode WA semi → siapkan tab sekarang (masih dalam klik) agar kwitansi WA tidak diblokir peramban
+        var w = waKw === 'semi' && o.wa !== '' ? W.open('about:blank', '_blank') : null;
         UI.kirim(btn, api.body, function () { return o.aksi(d); }).then(function (r) {
           api.tutup(); UI.toast('Pembayaran tersimpan · ' + (r.no_kwitansi || ''), 'ok', { label: 'Kwitansi', fn: function () { bukaKwitansi(r.id); } });
+          kwitansiWA(r.wa, w);
           if (o.sesudah) o.sesudah(r);
-        }).catch(function () { });
+        }).catch(function () { if (w) w.close(); });
       } }],
       saatBuka: function (b) {
         pasangRp(b);
@@ -155,9 +172,34 @@
    * KASIR & TAGIHAN (F5)
    * ===================================================================== */
   function stKasir() { var h = W.HST.kasir = W.HST.kasir || {}; if (h.q == null) h.q = ''; if (h.status == null) h.status = 'aktif'; return h; }
+  /* v1.4.0: langkah 1 = tagihan (rincian, diskon, total). Setelah kasir klik "Bayar", baru muncul langkah 2 = terima pembayaran. */
   function bayarTagihan(t, sesudah) {
+    var bisaDiskon = !t.dibayar && t.jenis !== 'DP Paket';
+    UI.sheet({
+      judul: 'Tagihan',
+      isi: '<form class="tumpuk" onsubmit="return false"><div class="terpilih">' + M.avatar('', t.pasien, 'k') + '<div class="grow"><b>' + esc(t.pasien) + '</b><div class="muted kecil">' + esc(t.no_rm + ' · ' + t.jenis + ' · ' + F.tgl(t.tanggal)) + (t.dokter ? ' · ' + esc(t.dokter) : '') + '</div></div>' + badge(t.status) + '</div>' +
+        '<div class="lbl">Rincian</div>' + rincianHtml(t.rincian) +
+        '<div class="list-sederhana"><div><span class="grow muted">Subtotal</span><span class="num">' + esc(rp(t.subtotal)) + '</span></div>' +
+        (bisaDiskon ? '' : t.diskon ? '<div><span class="grow muted">Diskon</span><span class="num">− ' + esc(rp(t.diskon)) + '</span></div>' : '') + '</div>' +
+        (bisaDiskon ? '<div class="field" data-f="diskon"><label>Diskon</label>' + inRp('diskon', t.diskon) + '</div>' : '') +
+        '<div class="list-sederhana"><div><b class="grow">Total</b><b class="num" id="tgTotal">' + esc(rp(t.total)) + '</b></div>' + (t.dibayar ? '<div><span class="grow muted">Sudah dibayar</span><span class="num">' + esc(rp(t.dibayar)) + '</span></div>' : '') + '</div>' +
+        '<div class="kartu" style="background:var(--subtle);box-shadow:none"><div class="baris antara"><span class="muted">Yang harus dibayar</span><b class="num" id="tgSisa" style="font-size:20px">' + esc(rp(t.sisa)) + '</b></div></div></form>',
+      tombol: [{ label: 'Tutup', kelas: 'ghost', aksi: 'tutup' }, { label: 'Bayar', ikon: 'banknote', kelas: 'hijau', aksi: function (api) {
+        var diskon = bisaDiskon ? angka(($('[name=diskon]', api.body) || {}).value) : null;
+        if (diskon != null && (diskon < 0 || diskon > t.subtotal)) { M.tampilGalat(api.body, { diskon: 'Diskon 0 – ' + rp(t.subtotal) }); return; }
+        api.tutup(); terimaBayar(t, sesudah, diskon);
+      } }],
+      saatBuka: function (b) {
+        if (!bisaDiskon) return;
+        pasangRp(b);
+        $('[name=diskon]', b).addEventListener('input', function (e) { var d = Math.min(t.subtotal, angka(e.target.value)), tot = t.subtotal - d; $('#tgTotal', b).textContent = rp(tot); $('#tgSisa', b).textContent = rp(Math.max(0, tot - (t.dibayar || 0))); });
+      }
+    });
+  }
+  function terimaBayar(t, sesudah, diskon) {
+    var sisa = diskon == null ? t.sisa : Math.max(0, t.subtotal - diskon - (t.dibayar || 0));
     formBayar({
-      pasien: t.pasien, sub: t.no_rm + ' · ' + t.jenis + ' · ' + F.tgl(t.tanggal), rincianHtml: rincianHtml(t.rincian), sisa: t.sisa, subtotal: t.subtotal, diskon: t.diskon, dibayar: t.dibayar, bisaDiskon: !t.dibayar && t.jenis !== 'DP Paket',
+      pasien: t.pasien, sub: t.no_rm + ' · ' + t.jenis + ' · ' + F.tgl(t.tanggal), sisa: sisa, diskonTetap: diskon, wa: t.wa || '',
       aksi: function (d) { d.tagihan_id = t.id; return T('kasir.bayar', d, { sesudah: [['kasir.list', { q: stKasir().q, status: stKasir().status }]] }); },
       sesudah: function () { if (sesudah) sesudah(); Router.muatUlang(); }
     });
@@ -196,7 +238,7 @@
         '<div><b class="grow">Total</b><b class="num">' + esc(rp(t.total)) + '</b></div><div><span class="grow muted">Sudah dibayar</span><span class="num">' + esc(rp(t.dibayar)) + '</span></div><div><b class="grow">Sisa</b><b class="num" style="color:' + (t.sisa ? 'var(--expense)' : 'var(--positive)') + '">' + esc(rp(t.sisa)) + '</b></div></div>' +
         (t.bayar.length ? '<div class="lbl">Pembayaran</div><div class="list-sederhana">' + t.bayar.map(function (b) { return '<div><div class="grow"><b class="num">' + esc(rp(b.nominal)) + '</b> <span class="muted kecil">' + esc(b.metode) + ' · ' + esc(F.tgl(b.tanggal)) + '</span><div class="mono muted kecil">' + esc(b.no_kwitansi) + '</div></div>' + (b.bukti ? '<button class="ib kecil" data-bukti="' + esc(b.bukti) + '" aria-label="Lihat bukti">' + ik('image', 'k') + '</button>' : '') + '<button class="btn ghost kecil" data-kw="' + esc(b.id) + '">' + ik('receipt', 'k') + 'Kwitansi</button></div>'; }).join('') + '</div>' : '') +
         (t.catatan ? '<div class="muted kecil">' + esc(t.catatan) + '</div>' : '') + '</div>',
-      tombol: aktif ? [].concat(!t.dibayar ? [{ label: 'Batalkan', kelas: 'ghost', aksi: function (api) { api.tutup(); batalTagihan(t); } }] : [], t.jenis !== 'DP Paket' ? [{ label: 'Ubah', kelas: 'ghost', ikon: 'pencil', aksi: function (api) { api.tutup(); formTagihan(t); } }] : [], [{ label: 'Bayar', ikon: 'banknote', kelas: 'hijau', aksi: function (api) { api.tutup(); bayarTagihan(t); } }]) : null
+      tombol: aktif ? [].concat(!t.dibayar ? [{ label: 'Batalkan', kelas: 'ghost', aksi: function (api) { api.tutup(); batalTagihan(t); } }] : [], t.jenis !== 'DP Paket' ? [{ label: 'Ubah', kelas: 'ghost', ikon: 'pencil', aksi: function (api) { api.tutup(); formTagihan(t); } }] : [], [{ label: 'Bayar', ikon: 'banknote', kelas: 'hijau', aksi: function (api) { api.tutup(); terimaBayar(t); } }]) : null
     });
     s.body.addEventListener('click', function (e) { var k = e.target.closest('[data-kw]'); if (k) bukaKwitansi(k.getAttribute('data-kw')); var b = e.target.closest('[data-bukti]'); if (b) X.lihatBerkas(b.getAttribute('data-bukti'), 'Bukti pembayaran'); });
   }
@@ -209,7 +251,6 @@
   Router.daftar('kasir', {
     judul: 'Kasir & Tagihan',
     muat: function () { var h = W.HST.kasir || {}; return [['kasir.list', { q: h.q || '', status: h.status == null ? 'aktif' : h.status }]]; },
-    fab: function () { return { ikon: 'plus', label: 'Tagihan Manual', aksi: function () { formTagihan(); } }; },
     render: function (ctx) {
       var h = stKasir();
       return Q('kasir.list', { q: h.q, status: h.status }).then(function (d) {
@@ -220,9 +261,9 @@
           '<section class="kartu"><div class="stats">' + stat('wallet', F.rpK(r.masuk_hari_ini), 'Masuk hari ini · ' + r.transaksi_hari_ini + ' transaksi') + stat('receipt', r.belum, 'Tagihan belum lunas', r.belum > 0) + stat('hand-coins', F.rpK(r.piutang), 'Total piutang tagihan', r.piutang > 0) + stat('clock', d.menunggu.length, 'Menunggu kasir', d.menunggu.length > 0) + '</div></section>' +
           (d.menunggu.length ? '<section class="kartu"><div class="kartu-head"><h2>Menunggu Kasir</h2><span class="badge kuning">' + d.menunggu.length + ' pasien</span></div><div class="antrean-mini">' + d.menunggu.map(function (m) {
             return '<div><span class="no-ant">' + esc(m.jam) + '</span><div class="grow" style="min-width:0"><div class="tebal trunc">' + esc(m.pasien) + '</div><div class="muted kecil trunc">' + esc(m.dokter) + (m.tagihan_id ? ' · ' + esc(rp(m.total)) : ' · belum ada tagihan') + '</div></div>' +
-              (m.tagihan_id ? '<button class="btn hijau kecil" data-bayar="' + esc(m.tagihan_id) + '">' + ik('banknote', 'k') + 'Bayar</button>' : '<button class="btn ghost kecil" data-buat="' + esc(m.jadwal_id) + '">' + ik('plus', 'k') + 'Buat tagihan</button>') + '</div>';
+              (m.tagihan_id ? '<button class="btn hijau kecil" data-bayar="' + esc(m.tagihan_id) + '">' + ik('banknote', 'k') + 'Bayar</button>' : '') + '</div>';
           }).join('') + '</div></section>' : '') +
-          '<section class="kartu rapat"><div style="padding:16px 16px 8px" class="tumpuk s"><label class="cari-pil">' + ik('search') + '<input id="kCari" type="search" placeholder="Nama pasien, No. RM, tindakan…" value="' + esc(h.q) + '"></label>' +
+          '<section class="kartu rapat"><div style="padding:16px 16px 8px" class="tumpuk s"><label class="cari-pil">' + ik('search') + '<input id="kCari" type="search" autocomplete="off" data-cari placeholder="Nama pasien, No. RM, tindakan…" value="' + esc(h.q) + '"></label>' +
           chips([['aktif', 'Belum lunas'], ['Lunas', 'Lunas'], ['Batal', 'Batal'], ['', 'Semua']], h.status, 'data-st') + '</div>' +
           (items.length ? '<div class="tabel-wrap"><table class="tabel"><thead><tr><th>Tanggal</th><th>Pasien</th><th>Rincian</th><th style="text-align:right">Total</th><th style="text-align:right">Sisa</th><th>Status</th><th></th></tr></thead><tbody>' + items.map(function (t) {
             var aktif = t.status === 'Belum Bayar' || t.status === 'Sebagian';
@@ -240,7 +281,6 @@
           e.stopPropagation(); var id = b.getAttribute('data-bayar'), t = cari(id);
           if (t) bayarTagihan(t); else Q('kasir.list', { q: '', status: '' }).then(function (x) { var y = x.items.filter(function (z) { return z.id === id; })[0]; if (y) bayarTagihan(y); }).catch(UI.galat);
         });
-        ctx.on('click', '[data-buat]', function (e, b) { var m = d.menunggu.filter(function (x) { return x.jadwal_id === b.getAttribute('data-buat'); })[0]; formTagihan({ pasien_id: m.pasien_id, pasien: m.pasien, jadwal_id: m.jadwal_id }); });
         ctx.on('click', '[data-detail]', function (e, tr) { var t = cari(tr.getAttribute('data-detail')); if (t) detailTagihan(t); });
         ctx.nanti(function () { var i = $('#kCari', ctx.el); if (ctx.diam && i && h.q) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
       });
@@ -326,7 +366,7 @@
           (d.jatuh_tempo.length ? '<section class="kartu"><div class="kartu-head"><h2>Jatuh Tempo 7 Hari & Menunggak</h2><a class="btn teks kecil" href="#/wa">' + ik('message-circle', 'k') + 'Ingatkan via WA</a></div><div class="antrean-mini">' + d.jatuh_tempo.slice(0, 12).map(function (c) {
             return '<div><span class="no-ant" style="width:auto;padding:0 8px">' + esc(F.tglPendek(c.jatuh_tempo)) + '</span><div class="grow" style="min-width:0"><div class="tebal trunc">' + esc(c.pasien) + '</div><div class="muted kecil trunc">' + esc(c.paket) + ' · ke-' + c.ke + ' · ' + esc(rp(c.nominal)) + '</div></div>' + (c.status === 'Menunggak' ? '<span class="badge merah">' + c.telat + ' hr</span>' : '') + '<button class="btn hijau kecil" data-jt="' + esc(c.id) + '" data-r="' + esc(c.rencana_id) + '">Bayar</button></div>';
           }).join('') + '</div></section>' : '') +
-          '<section class="tumpuk s"><label class="cari-pil">' + ik('search') + '<input id="cCari" type="search" placeholder="Nama pasien, No. RM, paket…" value="' + esc(h.q) + '"></label>' + chips([['berjalan', 'Berjalan'], ['menunggak', 'Menunggak'], ['selesai', 'Lunas / Batal'], ['', 'Semua']], h.filter, 'data-f') + '</section>' +
+          '<section class="tumpuk s"><label class="cari-pil">' + ik('search') + '<input id="cCari" type="search" autocomplete="off" data-cari placeholder="Nama pasien, No. RM, paket…" value="' + esc(h.q) + '"></label>' + chips([['berjalan', 'Berjalan'], ['menunggak', 'Menunggak'], ['selesai', 'Lunas / Batal'], ['', 'Semua']], h.filter, 'data-f') + '</section>' +
           (d.items.length ? '<div class="grid-kartu">' + d.items.map(function (x) {
             var persen = x.total ? Math.round(x.terbayar / x.total * 100) : 0;
             return '<a class="kartu klik" data-paket="' + esc(x.id) + '" href="javascript:void 0" style="display:block"><div class="baris antara"><div class="baris" style="min-width:0">' + M.avatar('', x.pasien, 'k') + '<div style="min-width:0"><b class="trunc" style="display:block">' + esc(x.pasien) + '</b><div class="muted kecil trunc">' + esc(x.nama) + '</div></div></div>' + (x.menunggak ? '<span class="badge merah">Menunggak ' + x.menunggak + '</span>' : badge(x.status)) + '</div>' +
@@ -347,6 +387,37 @@
   /* =====================================================================
    * PENGINGAT WHATSAPP (F7)
    * ===================================================================== */
+  /* v1.4.0: formulir template WA kustom; denganAI = langsung buka bagian "Buat dengan AI" */
+  function formTemplateWA(t, d, denganAI) {
+    var baru = !t.id;
+    var aiHtml = d.ai ? '<details class="kartu ai-tpl" style="box-shadow:none;border:1px dashed var(--border)"' + (denganAI ? ' open' : '') + '><summary class="tebal" style="cursor:pointer">' + ik('sparkles', 'k') + ' Buat dengan AI</summary><div class="tumpuk s" style="margin-top:10px">' +
+      '<div class="field"><label>Tujuan pesan</label><textarea class="in" id="aiTujuan" rows="2" placeholder="mis. Ucapan selamat ulang tahun + promo scaling diskon 20% bulan ini"></textarea></div>' +
+      '<div class="baris wrap"><select class="in" id="aiNada" style="width:auto">' + ['ramah dan sopan', 'resmi', 'santai dan hangat', 'singkat dan jelas'].map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select><button type="button" class="btn kecil" id="aiBuat">' + ik('sparkles', 'k') + 'Buatkan</button></div>' +
+      '<div class="muted kecil">Hasil AI hanya mengisi kolom di bawah. Periksa lalu tekan Simpan.</div></div></details>' : '';
+    UI.sheet({
+      judul: baru ? 'Template WhatsApp Baru' : 'Ubah Template', isi: '<form class="tumpuk" onsubmit="return false">' + aiHtml +
+        '<div class="field" data-f="nama"><label>Nama template *</label><input class="in" name="nama" maxlength="60" placeholder="mis. Ucapan ulang tahun"></div>' +
+        '<div class="field" data-f="isi"><label>Isi pesan *</label><textarea class="in" name="isi" rows="7" maxlength="1000" placeholder="Halo {nama}, ..."></textarea><div class="bantu">Variabel: <span class="mono">{nama}</span> (nama depan pasien), <span class="mono">{nama_klinik}</span>.</div></div></form>',
+      tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: 'Simpan', ikon: 'check', aksi: function (api, btn) {
+        var f = M.ambilForm(api.body);
+        UI.kirim(btn, api.body, function () { return T('wa.templateSimpan', { id: t.id || '', nama: f.nama, isi: f.isi }); }).then(function () { api.tutup(); UI.toast('Template tersimpan.'); Router.muatUlang(); }).catch(function () { });
+      } }],
+      saatBuka: function (b) {
+        M.isiForm(b, { nama: t.nama || '', isi: t.isi || '' });
+        var tb = $('#aiBuat', b); if (!tb) return;
+        if (denganAI) setTimeout(function () { var x = $('#aiTujuan', b); if (x) x.focus(); }, 60);
+        tb.onclick = function () {
+          var tujuan = $('#aiTujuan', b).value.trim(); if (tujuan.length < 5) { UI.toast('Tulis dulu tujuan pesannya.', 'galat'); return; }
+          UI.kirim(tb, null, function () { return API.panggil('ai.templateWA', { tujuan: tujuan, nada: $('#aiNada', b).value }, { batasMs: 90000 }); }).then(function (r) {
+            var n = $('[name=nama]', b), i = $('[name=isi]', b);
+            if (!n.value.trim()) n.value = r.nama; i.value = r.isi;
+            [n, i].forEach(function (el) { el.classList.add('ai-terisi'); setTimeout(function () { el.classList.remove('ai-terisi'); }, 4000); });
+            UI.toast('Template dibuat AI (' + r.penyedia + '). Periksa lalu simpan.');
+          }).catch(function () { });
+        };
+      }
+    });
+  }
   Router.daftar('wa', {
     judul: 'Pengingat WhatsApp',
     muat: function () { return [['wa.data', {}]]; },
@@ -369,7 +440,14 @@
             }).join('') + '</div>'
             : '<div class="kartu">' + X.kosong('message-circle', 'Tidak ada pengingat yang perlu dikirim hari ini. Pengingat H-1 jadwal, kontrol rutin, dan cicilan H-3/H-0 muncul otomatis di sini.') + '</div>');
         } else if (h.tab === 'template') {
-          isi = '<div class="tumpuk s"><div class="banner biru">' + ik('info') + '<span>Variabel: ' + d.variabel.map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join(' ') + '</span></div>' + d.template.map(function (t) {
+          var kustom = d.kustom || [];
+          isi = '<div class="tumpuk s"><div class="banner biru">' + ik('info') + '<span>Variabel: ' + d.variabel.map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join(' ') + '</span></div>' +
+            // v1.4.0: template kustom (tambah / ubah / hapus, bisa dibuat dengan AI)
+            '<section class="kartu tumpuk s"><div class="kartu-head"><h2>Template kustom</h2><div class="baris wrap">' + (d.ai ? '<button class="btn ghost kecil" data-tpl-ai>' + ik('sparkles', 'k') + 'Buat dengan AI</button>' : '') + '<button class="btn kecil" data-tpl-baru>' + ik('plus', 'k') + 'Tambah template</button></div></div>' +
+            (kustom.length ? kustom.map(function (t) {
+              return '<article class="kartu" style="box-shadow:none;border:1px solid var(--border)"><div class="baris antara wrap"><b>' + esc(t.nama) + '</b><div class="baris"><button class="btn teks kecil" data-tpl-hapus="' + esc(t.id) + '" style="color:var(--danger)">' + ik('trash-2', 'k') + 'Hapus</button><button class="btn ghost kecil" data-tpl-ubah="' + esc(t.id) + '">' + ik('pencil', 'k') + 'Ubah</button></div></div><div class="wa-gelembung" style="margin-top:8px">' + esc(t.isi) + '</div></article>';
+            }).join('') : '<div class="muted kecil">Belum ada template kustom. Buat sendiri atau minta AI membuatkan, lalu pakai lewat tombol <b>Pesan bebas</b>.' + (d.ai ? '' : ' Tombol "Buat dengan AI" muncul setelah penyedia AI diaktifkan di menu Integrasi → AI.') + '</div>') + '</section>' +
+            d.template.map(function (t) {
             return '<section class="kartu"><div class="kartu-head"><h2>' + esc(t.label) + '</h2></div><textarea class="in" rows="4" data-tpl="' + esc(t.id) + '">' + esc(t.isi) + '</textarea><div class="baris" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost kecil" data-simpan-tpl="' + esc(t.id) + '">' + ik('check', 'k') + 'Simpan</button></div></section>';
           }).join('') + '</div>';
         } else if (h.tab === 'riwayat') {
@@ -399,13 +477,27 @@
           UI.kirim(b, null, function () { return T('wa.antre', { kunci: kunci }); }).then(function (r) { h.pilih = {}; UI.toast(r.masuk + ' pesan masuk antrean' + (r.dilewati ? ', ' + r.dilewati + ' dilewati' : '') + '.'); Router.muatUlang(); }).catch(function () { });
         });
         ctx.on('click', '[data-simpan-tpl]', function (e, b) { var id = b.getAttribute('data-simpan-tpl'), t = $('[data-tpl="' + id + '"]', ctx.el); UI.kirim(b, null, function () { return T('wa.template', { id: id, isi: t.value }); }).then(function () { UI.toast('Template tersimpan.'); }).catch(function () { }); });
+        var cariTpl = function (id) { return (d.kustom || []).filter(function (t) { return t.id === id; })[0]; };
+        ctx.on('click', '[data-tpl-baru]', function () { formTemplateWA({}, d, false); });
+        ctx.on('click', '[data-tpl-ai]', function () { formTemplateWA({}, d, true); });
+        ctx.on('click', '[data-tpl-ubah]', function (e, b) { formTemplateWA(cariTpl(b.getAttribute('data-tpl-ubah')) || {}, d, false); });
+        ctx.on('click', '[data-tpl-hapus]', function (e, b) {
+          var t = cariTpl(b.getAttribute('data-tpl-hapus')); if (!t) return;
+          UI.konfirmasi({ judul: 'Hapus template "' + esc(t.nama) + '"?', pesan: 'Template kustom ini dihapus permanen.', ok: 'Hapus', bahaya: true }).then(function (y) {
+            if (y) T('wa.templateHapus', { id: t.id }).then(function () { UI.toast('Template dihapus.'); Router.muatUlang(); }).catch(UI.galat);
+          });
+        });
         ctx.on('click', '[data-optin]', function (e, b) { T('wa.optout', { pasien_id: b.getAttribute('data-optin'), optout: false }).then(function () { UI.toast('Pasien menerima WA lagi.'); Router.muatUlang(); }).catch(UI.galat); });
         ctx.on('click', '#waTambahOpt', function () {
           UI.sheet({ judul: 'Tandai opt-out', isi: '<form class="tumpuk" onsubmit="return false"><div class="field" data-f="pasien_id"><label>Pasien</label><div id="woP"></div></div></form>', saatBuka: function (b) { Komp.pilihPasien($('#woP', b)); },
             tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: 'Simpan', aksi: function (api, btn) { var f = M.ambilForm(api.body); UI.kirim(btn, api.body, function () { return T('wa.optout', { pasien_id: f.pasien_id, optout: true }); }).then(function () { api.tutup(); Router.muatUlang(); }).catch(function () { }); } }] });
         });
         ctx.on('click', '#waBebas', function () {
-          UI.sheet({ judul: 'Pesan WhatsApp bebas', isi: '<form class="tumpuk" onsubmit="return false"><div class="field" data-f="pasien_id"><label>Pasien</label><div id="wbP"></div></div><div class="field"><label>Pesan</label><textarea class="in" name="pesan" rows="5" placeholder="Halo, ..."></textarea></div></form>', saatBuka: function (b) { Komp.pilihPasien($('#wbP', b)); },
+          var kt = d.kustom || [];
+          UI.sheet({ judul: 'Pesan WhatsApp bebas', isi: '<form class="tumpuk" onsubmit="return false"><div class="field" data-f="pasien_id"><label>Pasien</label><div id="wbP"></div></div>' +
+            (kt.length ? '<div class="field"><label>Pakai template</label><select class="in" id="wbTpl"><option value="">— Tulis sendiri —</option>' + kt.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.nama) + '</option>'; }).join('') + '</select><div class="bantu">{nama} dan {nama_klinik} diisi otomatis saat dikirim.</div></div>' : '') +
+            '<div class="field"><label>Pesan</label><textarea class="in" name="pesan" rows="5" placeholder="Halo, ..."></textarea></div></form>',
+            saatBuka: function (b) { Komp.pilihPasien($('#wbP', b)); var s = $('#wbTpl', b); if (s) s.onchange = function () { var t = kt.filter(function (x) { return x.id === s.value; })[0]; if (t) $('[name=pesan]', b).value = t.isi; }; },
             tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: 'Buka WhatsApp', ikon: 'message-circle', kelas: 'hijau', aksi: function (api, btn) { var f = M.ambilForm(api.body), w = W.open('about:blank', '_blank'); UI.kirim(btn, api.body, function () { return T('wa.catat', { pasien_id: f.pasien_id, jenis: 'bebas', pesan: f.pesan }); }).then(function (r) { api.tutup(); if (w) w.location.href = r.url; else location.href = r.url; }).catch(function () { if (w) w.close(); }); } }] });
         });
       });

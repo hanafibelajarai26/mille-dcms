@@ -14,7 +14,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 (function (CC) {
   'use strict';
 
-  CC.VERSI = '1.3.0';
+  CC.VERSI = '1.4.0';
   CC.A = {};             // registry aksi: { roles, tulis, publik, tanpaKunci, fn(ctx, p) }
 
   /* ---------------- KONSTANTA ---------------- */
@@ -41,7 +41,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     Master_Tindakan: ['id', 'nama', 'kategori_id', 'tarif', 'durasi', 'bahan', 'aktif', 'diubah_oleh', 'diubah'],
     Master_Paket_Ortho: ['id', 'nama', 'harga', 'dp', 'tenor', 'interval_kontrol', 'aktif', 'diubah'],
     Master_Lain: ['id', 'grup', 'nama', 'urutan', 'aktif'],
-    Metode_Bayar: ['id', 'jenis', 'nama', 'nomor', 'atas_nama', 'qr', 'catatan', 'aktif', 'urutan', 'diubah'],
+    Metode_Bayar: ['id', 'jenis', 'nama', 'nomor', 'atas_nama', 'qr', 'catatan', 'aktif', 'urutan', 'diubah', 'bank'],
     Rencana_Perawatan: ['id', 'pasien_id', 'paket_id', 'jenis', 'total', 'dp', 'tenor', 'nominal_cicilan', 'tgl_mulai', 'interval_kontrol', 'status', 'dibuat', 'dibuat_oleh', 'catatan', 'alasan_batal', 'dp_lunas'],
     Tagihan: ['id', 'pasien_id', 'ref_id', 'rincian', 'subtotal', 'diskon', 'total', 'status', 'dibuat', 'tanggal', 'dokter_id', 'jadwal_id', 'dibayar', 'jenis', 'catatan', 'dibuat_oleh', 'diubah'],
     Cicilan: ['id', 'paket_id', 'ke', 'jatuh_tempo', 'nominal', 'tgl_bayar', 'metode', 'status', 'hari_telat', 'pasien_id', 'pembayaran_id'],
@@ -50,7 +50,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     Mutasi_Stok: ['id', 'tanggal', 'barang_id', 'arah', 'jumlah', 'referensi', 'keterangan', 'oleh', 'sisa'],
     Pengeluaran: ['id', 'tanggal', 'kategori', 'nominal', 'keterangan', 'nota', 'dicatat_oleh'],
     Log_WA: ['id', 'waktu', 'pasien_id', 'jenis', 'mode', 'status', 'tujuan', 'pesan', 'ref_id', 'oleh'],
-    Template_WA: ['id', 'jenis', 'isi'],
+    Template_WA: ['id', 'jenis', 'isi', 'nama'],
     Audit_Log: ['id', 'waktu', 'pengguna', 'aksi', 'sheet', 'data_id', 'ringkas'],
     /* v1.3.0 Integrasi: penyedia AI (kunci API di Script Properties AI_KEY_<id>, BUKAN di sini) */
     Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan', 'status', 'jenis_api', 'endpoint', 'batas', 'pemakaian_hari_ini', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
@@ -269,7 +269,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         pref: { sidebar: str(pref.sidebar) || 'penuh', lipat: json(pref.lipat, {}), tema: str(pref.tema) || 'terang' },
         master: masterRingkas(),
         bertugas: timBertugas(today),
-        badge: { jadwal: jadwalHariIni.filter(function (j) { return j.status !== 'Selesai'; }).length },
+        badge: { jadwal: jadwalHariIni.filter(function (j) { return j.status !== 'Selesai'; }).length, kasir: bolehPeran(u, KASIR) ? menungguKasir(today).length : 0 },
         hari_ini: today
       };
     }
@@ -282,10 +282,54 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     { id: 'MTD-TRANSFER', jenis: 'Transfer Bank', nama: 'Transfer', nomor: '', atas_nama: '', qr: '', catatan: 'Isi nomor rekening di Profil Klinik → Pembayaran.', aktif: 'Ya', urutan: 2, diubah: '' },
     { id: 'MTD-QRIS', jenis: 'QRIS Statis', nama: 'QRIS', nomor: '', atas_nama: '', qr: '', catatan: 'Unggah gambar QRIS di Profil Klinik → Pembayaran.', aktif: 'Ya', urutan: 3, diubah: '' }
   ];
+  /* v1.4.0: daftar bank Indonesia + warna logo (lencana dibuat di peramban, tanpa gambar luar) */
+  CC.BANK = [
+    { k: 'bca', n: 'BCA', l: 'Bank Central Asia', w: '#0066AE', t: '#FFFFFF' },
+    { k: 'mandiri', n: 'mandiri', l: 'Bank Mandiri', w: '#003D79', t: '#FFB700' },
+    { k: 'bri', n: 'BRI', l: 'Bank Rakyat Indonesia', w: '#00529C', t: '#FFFFFF' },
+    { k: 'bni', n: 'BNI', l: 'Bank Negara Indonesia', w: '#F26522', t: '#FFFFFF' },
+    { k: 'bsi', n: 'BSI', l: 'Bank Syariah Indonesia', w: '#00A39D', t: '#FFFFFF' },
+    { k: 'btn', n: 'BTN', l: 'Bank Tabungan Negara', w: '#0057A8', t: '#FFD200' },
+    { k: 'cimb', n: 'CIMB', l: 'CIMB Niaga', w: '#C8102E', t: '#FFFFFF' },
+    { k: 'permata', n: 'Permata', l: 'PermataBank', w: '#00953B', t: '#FFFFFF' },
+    { k: 'danamon', n: 'Danamon', l: 'Bank Danamon', w: '#F58220', t: '#FFFFFF' },
+    { k: 'maybank', n: 'Maybank', l: 'Maybank Indonesia', w: '#FFC72C', t: '#1A1A1A' },
+    { k: 'ocbc', n: 'OCBC', l: 'Bank OCBC NISP', w: '#D71920', t: '#FFFFFF' },
+    { k: 'panin', n: 'Panin', l: 'Panin Bank', w: '#00529B', t: '#FFFFFF' },
+    { k: 'mega', n: 'Mega', l: 'Bank Mega', w: '#F7A600', t: '#4A2B0F' },
+    { k: 'muamalat', n: 'Muamalat', l: 'Bank Muamalat', w: '#6C2C91', t: '#FFFFFF' },
+    { k: 'sinarmas', n: 'Sinarmas', l: 'Bank Sinarmas', w: '#E2231A', t: '#FFFFFF' },
+    { k: 'bjb', n: 'bjb', l: 'Bank BJB', w: '#0E4C92', t: '#FFD200' },
+    { k: 'dki', n: 'DKI', l: 'Bank DKI', w: '#E30613', t: '#FFFFFF' },
+    { k: 'jatim', n: 'Jatim', l: 'Bank Jatim', w: '#B5121B', t: '#FFFFFF' },
+    { k: 'jateng', n: 'Jateng', l: 'Bank Jateng', w: '#004B8D', t: '#FFFFFF' },
+    { k: 'jago', n: 'Jago', l: 'Bank Jago', w: '#F9B233', t: '#1A1A1A' },
+    { k: 'seabank', n: 'SeaBank', l: 'SeaBank', w: '#FF6A13', t: '#FFFFFF' },
+    { k: 'blu', n: 'blu', l: 'blu by BCA Digital', w: '#00AEEF', t: '#FFFFFF' },
+    { k: 'jenius', n: 'Jenius', l: 'Jenius (SMBC Indonesia)', w: '#00A0DF', t: '#FFFFFF' },
+    { k: 'neo', n: 'neo', l: 'Bank Neo Commerce', w: '#FFD200', t: '#1A1A1A' },
+    { k: 'lain', n: 'Bank', l: 'Bank lainnya', w: '#64748B', t: '#FFFFFF' }
+  ];
+  var POLA_BANK = [
+    ['bsi', /\b(bsi|bsm|syariah indonesia|syariah mandiri|bni syariah|bri ?syariah|bris)\b/], ['blu', /\bblu\b/], ['jenius', /\b(jenius|btpn|smbc)\b/],
+    ['bca', /\b(bca|central asia)\b/], ['mandiri', /\bmandiri\b/], ['bri', /\b(bri|rakyat indonesia)\b/], ['bni', /\b(bni|negara indonesia)\b/], ['btn', /\b(btn|tabungan negara)\b/],
+    ['cimb', /\bcimb\b/], ['permata', /\bpermata/], ['danamon', /\bdanamon\b/], ['maybank', /\b(maybank|bii)\b/], ['ocbc', /\b(ocbc|nisp)\b/], ['panin', /\bpanin/],
+    ['mega', /\bmega\b/], ['muamalat', /\bmuamalat\b/], ['sinarmas', /\bsinarmas\b/], ['bjb', /\bbjb\b/], ['dki', /\bdki\b/], ['jatim', /\bjatim\b/], ['jateng', /\bjateng\b/],
+    ['jago', /\bjago\b/], ['seabank', /\bsea ?bank\b/], ['neo', /\b(neo commerce|bnc|bank neo)\b/]
+  ];
+  /* Tebak bank dari teks (nama metode/catatan), lalu dari panjang nomor rekening bila khas. '' = tidak yakin. */
+  CC.deteksiBank = function (teks, nomor) {
+    var t = kecil(teks), hasil = '';
+    for (var i = 0; i < POLA_BANK.length && !hasil; i++) if (POLA_BANK[i][1].test(t)) hasil = POLA_BANK[i][0];
+    if (!hasil) { var d = str(nomor).replace(/\D/g, '').length; hasil = d === 15 ? 'bri' : d === 13 ? 'mandiri' : ''; }
+    return hasil;
+  };
+  function bankValid(k) { return CC.BANK.some(function (b) { return b.k === k; }) ? k : ''; }
+
   function metodeSemua() {   // tabel kosong (belum diisi / upgrade) → pakai bawaan, tanpa menulis
     var rows = db().all('Metode_Bayar');
     if (!rows.length) rows = CC.METODE_AWAL;
-    return rows.map(function (m) { return { id: m.id, jenis: str(m.jenis) || 'Lainnya', nama: str(m.nama), nomor: str(m.nomor), atas_nama: str(m.atas_nama), qr: str(m.qr), catatan: str(m.catatan), aktif: aktif(m), urutan: num(m.urutan) }; })
+    return rows.map(function (m) { return { id: m.id, jenis: str(m.jenis) || 'Lainnya', nama: str(m.nama), nomor: str(m.nomor), atas_nama: str(m.atas_nama), qr: str(m.qr), catatan: str(m.catatan), aktif: aktif(m), urutan: num(m.urutan), bank: str(m.bank) }; })
       .sort(function (a, b) { return a.urutan - b.urutan; });
   }
   function siapkanMetode() {   // tulis bawaan sekali, sebelum perubahan pertama
@@ -473,6 +517,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     }
   });
   function urutTgl(t) { t = str(t); return t.length === 7 ? t + '-00' : t; }
+  var STATUS_AKTIF_RM = ['Terjadwal', 'Hadir', 'Sedang Tindakan'];      // urutan: makin kanan makin diprioritaskan
 
   aksi('pasien.simpan', {
     roles: ['owner', 'admin', 'dokter'], tulis: true, fn: function (ctx, p) {
@@ -495,7 +540,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       };
       if (lamaId) {
         if (!db().get('Pasien', lamaId)) throw galat('NOT_FOUND', 'Pasien tidak ditemukan.');
-        if (ctx.u.r === 'admin' || ctx.u.r === 'dokter') { /* boleh ubah data dasar */ }
+        if (ctx.u.r === 'dokter') throw galat('FORBIDDEN', 'Dokter hanya dapat melihat data pasien. Perubahan data dilakukan Admin/Owner.');
         db().update('Pasien', lamaId, row);
         audit(ctx, 'UBAH', 'Pasien', lamaId, nama);
         return { id: lamaId };
@@ -580,13 +625,19 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         return { id: lamaId };
       }
       row.id = id('RM'); row.tgl_input = env().nowStr(); row.diinput_oleh = u.n; row.jadwal_id = str(d.jadwal_id);
+      // v1.4.0: RM baru tanpa jadwal_id → kaitkan ke jadwal pasien hari ini milik dokter ini yang belum selesai
+      if (jenis === 'Baru' && !row.jadwal_id && tgl === today) {
+        var cocok = db().all('Jadwal').filter(function (j) { return j.pasien_id === pasien.id && j.tanggal === today && j.dokter_id === dokterId && STATUS_AKTIF_RM.indexOf(j.status) >= 0; })
+          .sort(function (a, b) { return STATUS_AKTIF_RM.indexOf(b.status) - STATUS_AKTIF_RM.indexOf(a.status) || str(a.jam).localeCompare(str(b.jam)); })[0];
+        if (cocok) row.jadwal_id = cocok.id;
+      }
       var stokTerpakai = [];
       if (jenis === 'Baru') { row.tagihan_id = tagihanDariRM(ctx, row, rincian, row.jadwal_id); stokTerpakai = potongStokRM(ctx, row, kode); }
       db().insert('Rekam_Medis', [row]);
-      // Catatan baru dari antrean: pindahkan kartu ke "Menunggu Kasir"
+      // v1.4.0: rekam medis diisi dokter → kartu otomatis ke "Menunggu Kasir" (tanpa biaya → langsung "Selesai")
       if (jenis === 'Baru' && row.jadwal_id) {
         var j = db().get('Jadwal', row.jadwal_id);
-        if (j && j.pasien_id === pasien.id && (j.status === 'Sedang Tindakan' || j.status === 'Hadir')) db().update('Jadwal', j.id, { status: 'Menunggu Kasir', diubah: env().nowStr() });
+        if (j && j.pasien_id === pasien.id && STATUS_AKTIF_RM.indexOf(j.status) >= 0) db().update('Jadwal', j.id, { status: row.tagihan_id ? 'Menunggu Kasir' : 'Selesai', diubah: env().nowStr() });
       }
       // Riwayat lama TIDAK memotong stok & TIDAK membuat tagihan (PRD F4a).
       audit(ctx, 'TAMBAH', 'Rekam_Medis', row.id, pasien.nama + ' • ' + jenis + ' • ' + tgl + (stokTerpakai.length ? ' • stok: ' + stokTerpakai.join(', ') : ''));
@@ -737,6 +788,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var bentrokPasien = semua.filter(function (j) { return j.id !== lamaId && j.pasien_id === pasien.id && j.tanggal === tgl && j.jam === jam && j.status !== 'Batal'; })[0];
       if (bentrokPasien) throw galat('BENTROK', 'Pasien ini sudah punya jadwal di jam yang sama.', { jam: 'Pasien sudah terjadwal' });
       var row = { pasien_id: pasien.id, dokter_id: dok.id, tanggal: tgl, jam: jam, durasi: durasi, jenis: str(d.jenis), tindakan_id: str(d.tindakan_id), catatan: str(d.catatan), diubah: env().nowStr() };
+      if (lamaId && d.tindakan_id === undefined) delete row.tindakan_id;       // v1.4.0: kolom rencana tindakan tidak ada lagi di formulir
       if (lamaId) {
         var lama = db().get('Jadwal', lamaId); if (!lama) throw galat('NOT_FOUND', 'Jadwal tidak ditemukan.');
         if (lama.tanggal !== tgl) row.no_antrean = nomorAntrean(semua, tgl);
@@ -1162,6 +1214,29 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
   }
   function metodeValid(m) { var daftar = metodeSemua().filter(function (x) { return x.aktif; }).map(function (x) { return x.nama; }); return daftar.indexOf(str(m)) >= 0 ? str(m) : ''; }
 
+  function menungguKasir(today) { return db().all('Jadwal').filter(function (j) { return j.tanggal === today && j.status === 'Menunggu Kasir'; }); }
+  /* v1.4.0: jadwal pasien pindah ke "Selesai" begitu tagihannya lunas (tanpa tagihan lain yang belum lunas) */
+  function selesaikanJadwal(t) {
+    var semuaT = db().all('Tagihan'), now = env().nowStr();
+    var belumLunas = function (jid, pid) { return semuaT.some(function (x) { return x.id !== t.id && (jid ? x.jadwal_id === jid : x.pasien_id === pid && !x.jadwal_id) && (x.status === 'Belum Bayar' || x.status === 'Sebagian'); }); };
+    if (t.jadwal_id) {
+      var j = db().get('Jadwal', t.jadwal_id);
+      if (j && j.status !== 'Selesai' && j.status !== 'Batal' && !belumLunas(j.id)) db().update('Jadwal', j.id, { status: 'Selesai', diubah: now });
+      return;
+    }
+    // tagihan manual tanpa jadwal: selesaikan kartu "Menunggu Kasir" pasien ini hari ini yang tidak punya tagihan terbuka
+    if (belumLunas('', t.pasien_id)) return;
+    menungguKasir(env().today()).forEach(function (j) { if (j.pasien_id === t.pasien_id && !belumLunas(j.id)) db().update('Jadwal', j.id, { status: 'Selesai', diubah: now }); });
+  }
+  /* Notifikasi menu Kasir (dipanggil berkala oleh peramban) */
+  aksi('kasir.notif', {
+    roles: KASIR, fn: function () {
+      var pMap = petaPasien(), dMap = petaDokter();
+      var m = menungguKasir(env().today()).map(function (j) { return { jadwal_id: j.id, pasien: (pMap[j.pasien_id] || {}).nama || '-', dokter: namaDokter(dMap[j.dokter_id]), jam: j.jam }; });
+      return { jumlah: m.length, menunggu: m };
+    }
+  });
+
   aksi('kasir.list', {
     roles: KASIR, fn: function (ctx, p) {
       var q = kecil(p.q), status = str(p.status), pMap = petaPasien(), dMap = petaDokter(), today = env().today();
@@ -1175,9 +1250,9 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         return true;
       }).sort(function (a, b) { return (b.tanggal + b.id).localeCompare(a.tanggal + a.id); });
       var bayarHari = db().all('Pembayaran').filter(function (b) { return b.tanggal === today; });
-      var menunggu = db().all('Jadwal').filter(function (j) { return j.tanggal === today && j.status === 'Menunggu Kasir'; }).map(function (j) {
-        var t = semua.filter(function (x) { return x.jadwal_id === j.id && x.status !== 'Batal'; })[0];
-        return { jadwal_id: j.id, pasien_id: j.pasien_id, pasien: (pMap[j.pasien_id] || {}).nama || '-', jam: j.jam, dokter: namaDokter(dMap[j.dokter_id]), tagihan_id: t ? t.id : '', total: t ? t.sisa : 0 };
+      var menunggu = menungguKasir(today).map(function (j) {
+        var t = semua.filter(function (x) { return x.jadwal_id === j.id && x.status !== 'Batal' && x.status !== 'Lunas'; })[0];
+        return { jadwal_id: j.id, pasien_id: j.pasien_id, pasien: (pMap[j.pasien_id] || {}).nama || '-', jam: j.jam, dokter: namaDokter(dMap[j.dokter_id]), tagihan_id: t ? t.id : '', total: t ? t.sisa : 0, diubah: j.diubah || '' };
       });
       return {
         items: list.slice(0, 200), total: list.length, menunggu: menunggu,
@@ -1195,7 +1270,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     roles: KASIR, fn: function (ctx) {
       var pakai = {}; db().all('Pembayaran').forEach(function (b) { pakai[str(b.metode)] = 1; });
       var items = metodeSemua().map(function (m) { m.dipakai = !!pakai[m.nama]; return m; });
-      return { items: items, jenis: CC.JENIS_METODE, bisa_kelola: ctx.u.r === 'owner', bawaan: !db().all('Metode_Bayar').length };
+      return { items: items, jenis: CC.JENIS_METODE, bisa_kelola: ctx.u.r === 'owner', bawaan: !db().all('Metode_Bayar').length, bank: CC.BANK, wa_kwitansi: !notifWA().aktif.bayar ? '' : waOtomatisSiap() ? 'otomatis' : 'semi' };
     }
   });
   aksi('metode.simpan', {
@@ -1211,7 +1286,9 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       if (db().all('Metode_Bayar').concat(db().all('Metode_Bayar').length ? [] : CC.METODE_AWAL).some(function (m) { return m.id !== lamaId && kecil(m.nama) === kecil(nama); })) f.nama = 'Nama metode sudah ada';
       if (Object.keys(f).length) throw galat('VALIDATION', 'Periksa kembali isian yang ditandai.', f);
       siapkanMetode();
-      var row = { jenis: jenis, nama: nama, nomor: nomor, atas_nama: str(d.atas_nama).slice(0, 60), qr: jenis === 'QRIS Statis' ? str(d.qr) : '', catatan: str(d.catatan).slice(0, 200), diubah: env().nowStr() };
+      var pakaiBank = jenis === 'Transfer Bank' || jenis === 'Virtual Account';
+      var bank = pakaiBank ? (bankValid(str(d.bank)) || CC.deteksiBank(nama + ' ' + str(d.catatan), jenis === 'Transfer Bank' ? nomor : '')) : '';
+      var row = { jenis: jenis, nama: nama, nomor: nomor, atas_nama: str(d.atas_nama).slice(0, 60), qr: jenis === 'QRIS Statis' ? str(d.qr) : '', catatan: str(d.catatan).slice(0, 200), diubah: env().nowStr(), bank: bank };
       if (lamaId) {
         var lama = db().get('Metode_Bayar', lamaId); if (!lama) throw galat('NOT_FOUND', 'Metode tidak ditemukan.');
         if (lama.nama !== nama && db().all('Pembayaran').some(function (b) { return b.metode === lama.nama; })) throw galat('VALIDATION', 'Metode "' + lama.nama + '" sudah dipakai di pembayaran, jadi namanya tidak bisa diganti. Nonaktifkan lalu buat metode baru.', { nama: 'Sudah dipakai' });
@@ -1293,11 +1370,11 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var b = catatPembayaran(ctx, { ref_id: t.id, nominal: nominal, metode: metode, bukti: p.bukti, pasien_id: t.pasien_id, jenis: t.jenis === 'DP Paket' ? 'DP Paket' : 'Tagihan' });
       var dibayar = num(t.dibayar) + nominal, lunas = dibayar >= num(t.total);
       db().update('Tagihan', t.id, { dibayar: dibayar, status: lunas ? 'Lunas' : 'Sebagian', diubah: env().nowStr() });
-      if (lunas && t.jadwal_id) { var j = db().get('Jadwal', t.jadwal_id); if (j && j.status === 'Menunggu Kasir') db().update('Jadwal', j.id, { status: 'Selesai', diubah: env().nowStr() }); }
+      if (lunas) selesaikanJadwal(t);
       if (lunas && t.jenis === 'DP Paket' && t.ref_id) { var rp = db().get('Rencana_Perawatan', t.ref_id); if (rp) db().update('Rencana_Perawatan', rp.id, { dp_lunas: 'Ya' }); }
       var px = db().get('Pasien', t.pasien_id) || {};
       audit(ctx, 'BAYAR', 'Pembayaran', b.id, (px.nama || '') + ' ' + nominal + ' ' + metode + ' ' + b.no_kwitansi);
-      return { id: b.id, no_kwitansi: b.no_kwitansi, lunas: lunas, sisa: Math.max(0, num(t.total) - dibayar) };
+      return { id: b.id, no_kwitansi: b.no_kwitansi, lunas: lunas, sisa: Math.max(0, num(t.total) - dibayar), wa: kwitansiWA(ctx, b, p) };
     }
   });
 
@@ -1316,6 +1393,11 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
   aksi('kasir.kwitansi', {
     roles: KASIR, fn: function (ctx, p) {
       var b = db().get('Pembayaran', str(p.id)); if (!b) throw galat('NOT_FOUND', 'Pembayaran tidak ditemukan.');
+      return dataKwitansi(b);
+    }
+  });
+  function dataKwitansi(b) {
+    {
       var x = db().get('Pasien', b.pasien_id) || {}, rincian = [], ket = '', sisa = 0;
       if (b.jenis === 'Cicilan') {
         var c = db().get('Cicilan', b.ref_id) || {}, rp = db().get('Rencana_Perawatan', c.paket_id) || {};
@@ -1330,7 +1412,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       }
       return { no: b.no_kwitansi, tanggal: b.tanggal, waktu: b.waktu, pasien: x.nama || '-', no_rm: x.no_rm || '', rincian: rincian, nominal: num(b.nominal), metode: b.metode, diterima_oleh: b.diterima_oleh, keterangan: ket, sisa: sisa, kode: kodeVerifikasi(b.no_kwitansi, b.nominal), klinik: klinikPublik(pengaturan()) };
     }
-  });
+  }
   /* Cek keaslian kwitansi (publik, dari QR) */
   aksi('kwitansi.cek', {
     publik: true, fn: function (ctx, p) {
@@ -1436,7 +1518,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var sisa = db().all('Cicilan').filter(function (y) { return y.paket_id === rp.id && y.status === 'Belum'; }).length;
       if (!sisa) db().update('Rencana_Perawatan', rp.id, { status: 'Lunas' });
       audit(ctx, 'BAYAR', 'Cicilan', c.id, rp.jenis + ' ke-' + c.ke + ' ' + c.nominal + ' ' + b.no_kwitansi);
-      return { id: b.id, no_kwitansi: b.no_kwitansi, sisa_cicilan: sisa };
+      return { id: b.id, no_kwitansi: b.no_kwitansi, sisa_cicilan: sisa, wa: kwitansiWA(ctx, b, p) };
     }
   });
 
@@ -1505,9 +1587,11 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var log = db().all('Log_WA').slice(-150).reverse().map(function (l) { var x = pMap[l.pasien_id] || {}; return { id: l.id, waktu: l.waktu, pasien: x.nama || '-', jenis: LABEL_WA[l.jenis] || l.jenis, mode: l.mode, status: l.status, tujuan: l.tujuan, pesan: l.pesan, oleh: l.oleh }; });
       return {
         mode: s.mode_wa === 'otomatis' ? 'otomatis' : 'semi', token_ada: !!env().prop('FONNTE_TOKEN'), demo: !!env().demo,
-        antrean: kandidatWA(), template: db().all('Template_WA').map(function (t) { return { id: t.id, jenis: t.jenis, label: LABEL_WA[t.jenis] || t.jenis, isi: t.isi }; }),
+        antrean: kandidatWA(), template: db().all('Template_WA').filter(function (t) { return t.jenis !== 'kustom'; }).map(function (t) { return { id: t.id, jenis: t.jenis, label: LABEL_WA[t.jenis] || t.jenis, isi: isiTpl(t) }; }),
+        kustom: db().all('Template_WA').filter(function (t) { return t.jenis === 'kustom'; }).map(function (t) { return { id: t.id, nama: str(t.nama) || 'Template', isi: str(t.isi) }; }),
+        ai: aiAdaWA(),
         log: log, optout: db().all('Pasien').filter(function (x) { return ya(x.optout_wa); }).map(function (x) { return { id: x.id, nama: x.nama, no_rm: x.no_rm, wa: x.wa }; }),
-        variabel: ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{no_kwitansi}', '{nama_klinik}']
+        variabel: VARIABEL_WA
       };
     }
   });
@@ -1517,7 +1601,9 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var x = db().get('Pasien', str(p.pasien_id)); if (!x) throw galat('NOT_FOUND', 'Pasien tidak ditemukan.');
       if (ya(x.optout_wa)) throw galat('VALIDATION', x.nama + ' memilih tidak menerima pesan WhatsApp (opt-out).');
       var wa = normWA(x.wa); if (!wa) throw galat('VALIDATION', 'Nomor WhatsApp ' + x.nama + ' belum ada atau tidak valid.');
-      var row = { id: id('WA'), waktu: env().nowStr(), pasien_id: x.id, jenis: LABEL_WA[str(p.jenis)] ? str(p.jenis) : 'bebas', mode: 'Semi', status: 'Dibuka di WhatsApp', tujuan: wa, pesan: str(p.pesan).slice(0, 1000), ref_id: str(p.kunci), oleh: ctx.u.n };
+      var jenisC = LABEL_WA[str(p.jenis)] ? str(p.jenis) : 'bebas';
+      var pesanC = jenisC === 'bebas' ? isiTemplate(p.pesan, { nama: str(x.nama).split(' ')[0], nama_klinik: pengaturan().nama_klinik }) : str(p.pesan);   // v1.4.0: template kustom
+      var row = { id: id('WA'), waktu: env().nowStr(), pasien_id: x.id, jenis: jenisC, mode: 'Semi', status: 'Dibuka di WhatsApp', tujuan: wa, pesan: pesanC.slice(0, 1000), ref_id: str(p.kunci), oleh: ctx.u.n };
       db().insert('Log_WA', [row]);
       return { id: row.id, url: 'https://wa.me/' + wa + '?text=' + encodeURIComponent(row.pesan) };
     }
@@ -1542,6 +1628,37 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       return { id: t.id };
     }
   });
+  /* v1.4.0: template WA kustom (tambah / ubah / hapus). Isi bisa dibuat dengan AI lewat aksi ai.templateWA. */
+  aksi('wa.templateSimpan', {
+    roles: KASIR, tulis: true, fn: function (ctx, p) {
+      var nama = str(p.nama), isi = str(p.isi), lamaId = str(p.id), f = {};
+      if (!nama) f.nama = 'Nama template wajib diisi'; else if (nama.length > 60) f.nama = 'Maksimal 60 karakter';
+      if (isi.length < 10) f.isi = 'Minimal 10 karakter'; else if (isi.length > 1000) f.isi = 'Maksimal 1000 karakter';
+      var kustom = db().all('Template_WA').filter(function (t) { return t.jenis === 'kustom'; });
+      if (nama && kustom.some(function (t) { return t.id !== lamaId && kecil(t.nama) === kecil(nama); })) f.nama = 'Nama template sudah dipakai';
+      if (!lamaId && kustom.length >= 50) throw galat('VALIDATION', 'Maksimal 50 template kustom. Hapus yang tidak dipakai.');
+      if (Object.keys(f).length) throw galat('VALIDATION', 'Periksa kembali isian yang ditandai.', f);
+      if (lamaId) {
+        var t = db().get('Template_WA', lamaId); if (!t || t.jenis !== 'kustom') throw galat('NOT_FOUND', 'Template tidak ditemukan.');
+        db().update('Template_WA', t.id, { nama: nama, isi: isi });
+        audit(ctx, 'UBAH', 'Template_WA', t.id, 'kustom: ' + nama);
+        return { id: t.id };
+      }
+      var row = { id: id('TPLK'), jenis: 'kustom', nama: nama, isi: isi };
+      db().insert('Template_WA', [row]);
+      audit(ctx, 'TAMBAH', 'Template_WA', row.id, 'kustom: ' + nama);
+      return { id: row.id };
+    }
+  });
+  aksi('wa.templateHapus', {
+    roles: KASIR, tulis: true, fn: function (ctx, p) {
+      var t = db().get('Template_WA', str(p.id)); if (!t || t.jenis !== 'kustom') throw galat('NOT_FOUND', 'Hanya template kustom yang bisa dihapus.');
+      db().remove('Template_WA', t.id); audit(ctx, 'HAPUS', 'Template_WA', t.id, 'kustom: ' + t.nama);
+      return { id: t.id };
+    }
+  });
+  function aiAdaWA() { try { return aiAktifJumlah() > 0; } catch (e) { return false; } }
+
   aksi('wa.optout', {
     roles: KASIR, tulis: true, fn: function (ctx, p) {
       var x = db().get('Pasien', str(p.pasien_id)); if (!x) throw galat('NOT_FOUND', 'Pasien tidak ditemukan.');
@@ -1564,12 +1681,17 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
    * ===================================================================== */
   CC.TEMPLATE_WA_BARU = [
     ['jadwal_baru', 'Halo {nama}, jadwal Anda di {nama_klinik} sudah kami catat: {tanggal} pukul {jam} dengan {dokter}. Sampai jumpa!'],
-    ['bayar', 'Terima kasih {nama}, pembayaran Rp{nominal} sudah kami terima (kwitansi {no_kwitansi}). Semoga lekas pulih. – {nama_klinik}']
+    ['bayar', 'Terima kasih {nama} telah mempercayakan perawatan gigi Anda kepada {nama_klinik}. Pembayaran Anda sudah kami terima.\n\n*KWITANSI {no_kwitansi}*\nTanggal: {tanggal}\n{rincian}\nDibayar: Rp{nominal} ({metode})\n{status_bayar}\n\nCek keaslian kwitansi: {link_kwitansi}\n\nSemoga lekas pulih dan sampai jumpa kembali.']
   ];
-  var NOTIF_AWAL = { aktif: { h1: true, kontrol: true, cicilan_h3: true, cicilan_h0: true, tunggakan: true, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_cicilan: 3, kirim_harian: false, jam_kirim: 8 };
+  /* Isi bawaan v1.3.0 untuk "bayar" → otomatis memakai template kwitansi v1.4.0 (bila belum diubah owner) */
+  var TPL_BAYAR_LAMA = 'Terima kasih {nama}, pembayaran Rp{nominal} sudah kami terima (kwitansi {no_kwitansi}). Semoga lekas pulih. – {nama_klinik}';
+  function isiTpl(t) { return t.jenis === 'bayar' && str(t.isi) === TPL_BAYAR_LAMA ? CC.TEMPLATE_WA_BARU[1][1] : str(t.isi); }
+  var VARIABEL_WA = ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{no_kwitansi}', '{metode}', '{rincian}', '{status_bayar}', '{link_kwitansi}', '{nama_klinik}'];
+  var NOTIF_AWAL = { aktif: { h1: true, kontrol: true, cicilan_h3: true, cicilan_h0: true, tunggakan: true, jadwal_baru: false, bayar: true }, hari_jadwal: 1, hari_cicilan: 3, kirim_harian: false, jam_kirim: 8 };
   function notifWA(s) {
     var o = json((s || pengaturan()).wa_notif, {}) || {}, a = o.aktif || {}, h = { aktif: {} };
     Object.keys(NOTIF_AWAL.aktif).forEach(function (k) { h.aktif[k] = k in a ? !!a[k] : NOTIF_AWAL.aktif[k]; });
+    if (!o.v14) h.aktif.bayar = true;          // v1.4.0: kwitansi WA otomatis aktif, kecuali owner mematikannya setelah upgrade
     h.hari_jadwal = Math.min(3, Math.max(1, num(o.hari_jadwal) || NOTIF_AWAL.hari_jadwal));
     h.hari_cicilan = Math.min(7, Math.max(1, num(o.hari_cicilan) || NOTIF_AWAL.hari_cicilan));
     h.kirim_harian = !!o.kirim_harian;
@@ -1588,16 +1710,50 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     if (!x || ya(x.optout_wa)) return false;
     var wa = normWA(x.wa); if (!wa) return false;
     if (ref && db().all('Log_WA').some(function (l) { return l.ref_id === ref && l.status !== 'Gagal'; })) return false;
-    var tpl = ''; db().all('Template_WA').forEach(function (t) { if (t.jenis === jenis) tpl = t.isi; });
-    if (!tpl) CC.TEMPLATE_WA_BARU.forEach(function (t) { if (t[0] === jenis) tpl = t[1]; });
+    var tpl = templateJenis(jenis);
     if (!tpl) return false;
     v.nama = str(x.nama).split(' ')[0]; v.nama_klinik = pengaturan().nama_klinik;
     db().insert('Log_WA', [{ id: id('WA'), waktu: env().nowStr(), pasien_id: x.id, jenis: jenis, mode: 'Otomatis', status: env().demo ? 'Terkirim (demo)' : 'Antri', tujuan: wa, pesan: isiTemplate(tpl, v).slice(0, 1000), ref_id: ref || '', oleh: ctx && ctx.u ? ctx.u.n : 'Sistem' }]);
     return true;
   }
+  function templateJenis(jenis) {
+    var tpl = ''; db().all('Template_WA').forEach(function (t) { if (t.jenis === jenis) tpl = isiTpl(t); });
+    if (!tpl) CC.TEMPLATE_WA_BARU.forEach(function (t) { if (t[0] === jenis) tpl = t[1]; });
+    return tpl;
+  }
+  /* v1.4.0: kwitansi + ucapan terima kasih via WhatsApp setelah pembayaran.
+     Otomatis (Fonnte siap) → masuk antrean kirim. Semi → kembalikan tautan wa.me yang langsung dibuka peramban kasir. */
+  function urlAplikasi(p) {
+    var u = str(p && p.app_url).split('#')[0];
+    if (/^https?:\/\/[^\s"'<>]{3,250}$/.test(u)) { if (pengaturan().app_url !== u) setPengaturan({ app_url: u }); return u; }
+    return str(pengaturan().app_url);
+  }
+  function variabelKwitansi(b, p) {
+    var k = dataKwitansi(b), base = urlAplikasi(p);
+    return {
+      nominal: rupiah(b.nominal), no_kwitansi: b.no_kwitansi, tanggal: tglIndo(b.tanggal), metode: b.metode,
+      rincian: k.rincian.map(function (r) { var q = num(r.qty) || 1; return '- ' + r.nama + (q > 1 ? ' x' + q : '') + ': Rp' + rupiah(num(r.harga) * q); }).join('\n'),
+      status_bayar: k.sisa > 0 ? 'Sisa tagihan: Rp' + rupiah(k.sisa) : 'Status: LUNAS',
+      link_kwitansi: base ? base + '#/cek-kwitansi?no=' + encodeURIComponent(k.no) + '&k=' + encodeURIComponent(k.kode) : '(kode ' + k.kode + ')'
+    };
+  }
+  function kwitansiWA(ctx, b, p) {
+    try {
+      if (!notifWA().aktif.bayar) return null;
+      var x = db().get('Pasien', b.pasien_id); if (!x) return null;
+      if (ya(x.optout_wa)) return { mode: '', alasan: x.nama + ' memilih tidak menerima WhatsApp (opt-out).' };
+      var wa = normWA(x.wa); if (!wa) return { mode: '', alasan: 'Nomor WhatsApp ' + x.nama + ' belum ada, kwitansi tidak dikirim.' };
+      var v = variabelKwitansi(b, p), ref = 'by:' + b.id;
+      if (waOtomatisSiap()) return { mode: 'otomatis', antre: antreWA(ctx, x, 'bayar', v, ref) };
+      v.nama = str(x.nama).split(' ')[0]; v.nama_klinik = pengaturan().nama_klinik;
+      var pesan = isiTemplate(templateJenis('bayar'), v).slice(0, 1000);
+      db().insert('Log_WA', [{ id: id('WA'), waktu: env().nowStr(), pasien_id: x.id, jenis: 'bayar', mode: 'Semi', status: 'Dibuka di WhatsApp', tujuan: wa, pesan: pesan, ref_id: ref, oleh: ctx.u.n }]);
+      return { mode: 'semi', url: 'https://wa.me/' + wa + '?text=' + encodeURIComponent(pesan), pasien: x.nama };
+    } catch (e) { if (env().log) env().log('Kwitansi WA: ' + (e.stack || e)); return null; }
+  }
   /* Dipanggil CC.handle setelah aksi tulis berhasil (di dalam kunci yang sama). Tidak pernah menggagalkan aksi utama. */
   CC.setelahTulis = function (nama, ctx, p, r) {
-    if (nama !== 'jadwal.simpan' && nama !== 'kasir.bayar' && nama !== 'cicilan.bayar') return;
+    if (nama !== 'jadwal.simpan') return;            // v1.4.0: kwitansi pembayaran dikirim langsung oleh kasir.bayar / cicilan.bayar
     try {
       if (!r || !r.id || !waOtomatisSiap()) return;
       var nf = notifWA();
@@ -1605,10 +1761,6 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         if (!nf.aktif.jadwal_baru || r.no_antrean === undefined) return;          // hanya jadwal baru, bukan ubah
         var j = db().get('Jadwal', r.id); if (!j) return;
         antreWA(ctx, db().get('Pasien', j.pasien_id), 'jadwal_baru', { tanggal: tglIndo(j.tanggal), jam: j.jam, dokter: namaDokter(db().get('Dokter', j.dokter_id)) }, 'jb:' + j.id);
-      } else {
-        if (!nf.aktif.bayar) return;
-        var b = db().get('Pembayaran', r.id); if (!b) return;
-        antreWA(ctx, db().get('Pasien', b.pasien_id), 'bayar', { nominal: rupiah(b.nominal), no_kwitansi: b.no_kwitansi, tanggal: tglIndo(b.tanggal) }, 'by:' + b.id);
       }
     } catch (e) { if (env().log) env().log('Notifikasi WA: ' + (e.stack || e)); }
   };
@@ -1646,8 +1798,8 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         google: { client_id: e.prop('GOOGLE_CLIENT_ID'), akun: akun, terdaftar: akun.filter(function (a) { return a.email && a.aktif; }).length },
         wa: {
           mode: s.mode_wa === 'otomatis' ? 'otomatis' : 'semi', token_ada: !!e.prop('FONNTE_TOKEN'), token_samar: e.samarkan(e.prop('FONNTE_TOKEN')), notif: notifWA(s),
-          template: Object.keys(LABEL_WA).filter(function (k) { return tpl[k]; }).map(function (k) { return { id: tpl[k].id, jenis: k, label: LABEL_WA[k], isi: tpl[k].isi, belum: !!tpl[k].belum }; }),
-          variabel: ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{no_kwitansi}', '{nama_klinik}']
+          template: Object.keys(LABEL_WA).filter(function (k) { return tpl[k]; }).map(function (k) { return { id: tpl[k].id, jenis: k, label: LABEL_WA[k], isi: isiTpl(tpl[k]), belum: !!tpl[k].belum }; }),
+          variabel: VARIABEL_WA
         },
         ai: { total: ai.length, aktif: aiAktifJumlah() },
         telegram: {
@@ -1695,7 +1847,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         if (hc < 1 || hc > 7) f.hari_cicilan = '1–7 hari';
         if (jk < 6 || jk > 20) f.jam_kirim = 'Jam 06–20';
         if (Object.keys(f).length) throw galat('VALIDATION', 'Periksa kembali isian yang ditandai.', f);
-        kv.wa_notif = JSON.stringify({ aktif: aktifBaru, hari_jadwal: hj, hari_cicilan: hc, kirim_harian: !!n.kirim_harian, jam_kirim: jk });
+        kv.wa_notif = JSON.stringify({ aktif: aktifBaru, hari_jadwal: hj, hari_cicilan: hc, kirim_harian: !!n.kirim_harian, jam_kirim: jk, v14: true });
       }
       setPengaturan(kv); pastikanTemplateWA();
       audit(ctx, 'UBAH', 'Pengaturan', 'wa_notif', Object.keys(kv).join(', '));

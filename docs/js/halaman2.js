@@ -21,7 +21,7 @@
         if (ctx.basi()) return;
         var items = [].concat.apply([], hs.map(function (x) { return x.items; })), total = hs[0].total;
         ctx.el.innerHTML = '<div class="hal-head"><div><div class="h1">Rekam Medis</div><div class="sub">' + total + ' catatan · terbaru di atas</div></div></div>' +
-          '<div class="tumpuk s" style="margin-bottom:12px"><label class="cari-pil">' + ik('search') + '<input id="rmCari" type="search" placeholder="Pasien, diagnosa, tindakan, nomor gigi…" value="' + esc(h.q) + '"></label>' +
+          '<div class="tumpuk s" style="margin-bottom:12px"><label class="cari-pil">' + ik('search') + '<input id="rmCari" type="search" autocomplete="off" data-cari placeholder="Pasien, diagnosa, tindakan, nomor gigi…" value="' + esc(h.q) + '"></label>' +
           '<div class="chips">' + [['', 'Semua'], ['Baru', 'Catatan Baru'], ['Riwayat Lama', 'Riwayat Lama']].map(function (f) { return '<button class="chip ' + (h.jenis === f[0] ? 'aktif' : '') + '" data-jenis="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
           (peran() === 'dokter' ? '<button class="chip ' + (h.saya ? 'aktif' : '') + '" data-saya>Pasien saya</button>' : '') + '</div></div>' +
           (items.length ? '<div class="tumpuk s">' + items.map(function (x) {
@@ -340,6 +340,13 @@
     'E-Wallet': { nama: 'Nama tampilan', ph: 'mis. GoPay / OVO / DANA', nomor: 'Nomor e-wallet', atas: 'Atas nama' },
     'Lainnya': { nama: 'Nama metode', ph: 'mis. Kartu debit / EDC', nomor: null, atas: null }
   };
+  /* v1.4.0: logo bank (lencana warna merek, dibuat di peramban — tanpa gambar luar, tetap jalan offline) */
+  function infoBank(k) { return (W.CC && CC.BANK || []).filter(function (b) { return b.k === k; })[0] || null; }
+  function logoBank(k, besar) {
+    var b = infoBank(k); if (!b) return '';
+    return '<span class="logo-bank' + (besar ? ' besar' : '') + '" style="background:' + esc(b.w) + ';color:' + esc(b.t) + '" title="' + esc(b.l) + '" aria-label="' + esc(b.l) + '">' + esc(b.n) + '</span>';
+  }
+  W.logoBank = logoBank;
   function renderBayar(ctx, head, h) {
     return Q('metode.list', {}).then(function (d) {
       if (ctx.basi()) return;
@@ -348,7 +355,7 @@
         '<div class="tumpuk"><div class="baris antara wrap"><div><div class="h2">Metode pembayaran</div><div class="muted kecil">Daftar ini tampil di Kasir dan Cicilan saat menerima pembayaran. ' + aktifN + ' aktif dari ' + d.items.length + '.</div></div><button class="btn kecil" id="mTambah">' + ik('plus', 'k') + 'Tambah metode</button></div>' +
         (d.bawaan ? '<div class="banner biru">' + ik('info') + '<span>Ini metode bawaan. Lengkapi nomor rekening dan unggah QRIS, atau tambahkan metode lain. Perubahan pertama akan menyimpan daftar ini.</span></div>' : '') +
         '<div class="tim-grid">' + d.items.map(function (m) {
-          return '<article class="kartu tumpuk s' + (m.aktif ? '' : ' nonaktif') + '" style="' + (m.aktif ? '' : 'opacity:.6') + '"><div class="baris antara"><div class="baris" style="min-width:0"><span class="kotak-ik">' + ik(IKON_METODE[m.jenis] || 'wallet') + '</span><div style="min-width:0"><div class="tebal trunc">' + esc(m.nama) + '</div><div class="muted kecil">' + esc(m.jenis) + '</div></div></div>' +
+          return '<article class="kartu tumpuk s' + (m.aktif ? '' : ' nonaktif') + '" style="' + (m.aktif ? '' : 'opacity:.6') + '"><div class="baris antara"><div class="baris" style="min-width:0">' + (m.bank ? logoBank(m.bank, true) : '<span class="kotak-ik">' + ik(IKON_METODE[m.jenis] || 'wallet') + '</span>') + '<div style="min-width:0"><div class="tebal trunc">' + esc(m.nama) + '</div><div class="muted kecil">' + esc(m.jenis) + (m.bank && infoBank(m.bank) ? ' · ' + esc(infoBank(m.bank).l) : '') + '</div></div></div>' +
             '<label class="saklar" title="Aktif / nonaktif"><input type="checkbox" data-m-aktif="' + esc(m.id) + '"' + (m.aktif ? ' checked' : '') + '><span></span></label></div>' +
             (m.nomor ? '<div class="baris"><b class="mono" style="font-size:15px">' + esc(m.nomor) + '</b><button class="ib kecil" data-m-salin="' + esc(m.nomor) + '" aria-label="Salin nomor">' + ik('copy', 'k') + '</button></div>' : '') +
             (m.atas_nama ? '<div class="muted kecil">a.n. ' + esc(m.atas_nama) + '</div>' : '') +
@@ -377,6 +384,9 @@
   function formMetode(d, x) {
     var baru = !x.id, qr = x.qr || '';
     var isi = '<form class="tumpuk" onsubmit="return false"><div class="field" data-f="jenis"><label>Jenis metode *</label><select class="in" name="jenis">' + X.opsi(d.jenis, x.jenis || 'Transfer Bank') + '</select></div>' +
+      '<div class="field" id="fBank" data-f="bank"><label>Bank</label><input type="hidden" name="bank"><div class="baris" style="margin-bottom:6px"><span id="bankPilih"></span><span class="muted kecil" id="bankKet"></span></div>' +
+      '<div class="pilih-bank">' + (d.bank || (W.CC && CC.BANK) || []).map(function (bk) { return '<button type="button" data-bank="' + esc(bk.k) + '" title="' + esc(bk.l) + '">' + logoBank(bk.k) + '<span class="kecil trunc">' + esc(bk.l) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="bantu">Bank terdeteksi otomatis dari nama metode atau nomor rekening. Klik untuk memilih sendiri.</div></div>' +
       '<div class="field" data-f="nama"><label id="lbNama">Nama tampilan *</label><input class="in" name="nama" maxlength="40" autofocus></div>' +
       '<div class="field" data-f="nomor" id="fNomor"><label id="lbNomor">No. rekening *</label><div class="baris"><input class="in" name="nomor" inputmode="text" autocomplete="off" style="flex:1"></div></div>' +
       '<div class="field" id="fAtas"><label id="lbAtas">Atas nama</label><input class="in" name="atas_nama" maxlength="60"></div>' +
@@ -391,6 +401,27 @@
       saatBuka: function (b) {
         M.isiForm(b, { nama: x.nama, nomor: x.nomor, atas_nama: x.atas_nama, catatan: x.catatan });
         var sel = $('[name=jenis]', b), nama = $('[name=nama]', b), disarankan = x.nama || '';
+        // v1.4.0: pilihan bank + deteksi otomatis
+        var inBank = $('[name=bank]', b), manual = !!x.bank;
+        var setBank = function (k, ket) {
+          inBank.value = k || ''; $('#bankPilih', b).innerHTML = k ? logoBank(k, true) : '';
+          $('#bankKet', b).textContent = k ? (infoBank(k) || {}).l + (ket ? ' · ' + ket : '') : 'Belum dipilih';
+          $$('[data-bank]', b).forEach(function (t) { t.classList.toggle('aktif', t.getAttribute('data-bank') === k); });
+        };
+        var deteksi = function () {
+          if (manual) return;
+          var k = CC.deteksiBank(nama.value + ' ' + (($('[name=catatan]', b) || {}).value || ''), sel.value === 'Transfer Bank' ? ($('[name=nomor]', b) || {}).value : '');
+          setBank(k, k ? 'terdeteksi otomatis' : '');
+        };
+        setBank(x.bank || '', '');
+        $$('[data-bank]', b).forEach(function (t) {
+          t.onclick = function () {
+            var k = t.getAttribute('data-bank'); manual = true; setBank(k, 'dipilih');
+            var ib = infoBank(k); if (ib && k !== 'lain' && (!nama.value || nama.value === disarankan)) { nama.value = (sel.value === 'Virtual Account' ? 'VA ' : 'Transfer ') + ib.n.replace(/^mandiri$/, 'Mandiri'); disarankan = nama.value; }
+          };
+        });
+        ['nama', 'nomor', 'catatan'].forEach(function (n) { var el = $('[name=' + n + ']', b); if (el) el.addEventListener('input', deteksi); });
+        if (!x.bank) deteksi();
         var prevQr = function () { $('#qrPrev', b).innerHTML = qr ? '<img src="' + esc(qr) + '" alt="QR" referrerpolicy="no-referrer" style="width:96px;height:96px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--border);padding:4px">' : ''; };
         var atur = function () {
           var c = FORM_METODE[sel.value] || FORM_METODE.Lainnya;
@@ -398,6 +429,7 @@
           $('#fNomor', b).style.display = c.nomor ? '' : 'none'; if (c.nomor) $('#lbNomor', b).textContent = c.nomor + ' *';
           $('#fAtas', b).style.display = c.atas ? '' : 'none'; if (c.atas) $('#lbAtas', b).textContent = c.atas;
           $('#fQr', b).style.display = c.qr ? '' : 'none';
+          $('#fBank', b).style.display = sel.value === 'Transfer Bank' || sel.value === 'Virtual Account' ? '' : 'none';
           if (!x.id && (!nama.value || nama.value === disarankan)) { nama.value = sel.value === 'QRIS Statis' ? 'QRIS' : ''; disarankan = nama.value; }
         };
         sel.onchange = atur; atur(); prevQr();
