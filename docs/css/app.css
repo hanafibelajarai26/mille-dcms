@@ -413,3 +413,24 @@ input[type=search]:-webkit-autofill, input[data-cari]:-webkit-autofill, #acP:-we
 .pilih-bank { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 214px; overflow: auto; padding: 2px; }
 .pilih-bank button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
 .pilih-bank button.aktif { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
+/* v1.5.0: beranda mobile — Antrean Hari Ini di atas grafik Tren Kunjungan */
+@media (max-width: 899px) { .dash-grid > .dash-ant { order: -1; } }
+/* v1.5.0: kartu antrean Selesai terkunci */
+.kartu-ant.terkunci { cursor: default; }
+/* v1.5.0: Tanya AI */
+.ty-wrap { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-height: calc(100vh - 230px); }
+.ty-log { display: flex; flex-direction: column; gap: 12px; }
+.ty-msg { max-width: min(760px, 92%); padding: 12px 14px; border-radius: 18px; line-height: 1.6; font-size: 14.5px; word-wrap: break-word; }
+.ty-msg.u { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
+.ty-msg.a { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+.ty-msg.a p { margin: 0 0 8px; } .ty-msg.a p:last-child { margin: 0; } .ty-msg.a ul, .ty-msg.a ol { margin: 4px 0 8px; padding-left: 20px; }
+.ty-msg.a code { font-family: "Source Code Pro", monospace; font-size: 12.5px; background: var(--subtle); padding: 1px 6px; border-radius: 6px; }
+.ty-meta { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ty-form { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end; padding: 10px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--border); box-shadow: var(--shadow-up); }
+.ty-form textarea { flex: 1; border: 0; background: transparent; resize: none; max-height: 160px; min-height: 44px; font: inherit; color: var(--text); padding: 10px 6px; outline: none; }
+.ty-saran { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 899px) { .ty-form { bottom: calc(var(--nav-h) + var(--safe-b) + 8px); } }
+/* v1.5.0: pilihan shift di jadwal praktik dokter & Profil Klinik */
+.jam-praktik { flex-wrap: wrap; } .jam-praktik select.in { flex: 1 1 170px; min-height: 40px; }
+.jam-praktik .jam-lain { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; }
+.praktik.shift-baris { grid-template-columns: 64px minmax(0, 1fr); }

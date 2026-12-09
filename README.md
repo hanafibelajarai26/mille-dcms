@@ -1,10 +1,11 @@
-# Mille Dental Care Management System (MDCMS) v1.4.0
+# Mille Dental Care Management System (MDCMS) v1.5.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
 inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
+v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
 
 ```
 Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps Script (REST JSON)  ──▶  Google Sheets + Drive
@@ -18,7 +19,7 @@ Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps 
 | `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
 | `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
 | `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
-| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji) |
+| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji) |
 
 ## Pemasangan
 
@@ -57,6 +58,7 @@ node tools/build.js        # setelah mengubah shared/logika.js atau aset
 node tests/uji-backend.js    # 188 uji
 node tests/uji-integrasi.js  # 93 uji integrasi
 node tests/uji-v140.js       # 65 uji revisi v1.4.0
+node tests/uji-v150.js       # 49 uji revisi v1.5.0
 ```
 
 Setelah mengubah backend: Apps Script → Deploy → Manage deployments → Edit → New version.
@@ -131,3 +133,19 @@ Menu baru **Pengaturan → Integrasi** (khusus Owner), lima tab: Ringkasan, Logi
 
 Upgrade dari v1.3.0: tempel ulang 6 berkas backend, jalankan `sinkronSkema` (kolom baru `Template_WA.nama`, `Metode_Bayar.bank`),
 lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` ke GitHub.
+
+## Pembaruan v1.5.0 (revisi 5 poin)
+
+1. **Status Selesai terkunci**: kunjungan *Selesai* tidak bisa dipindah ke status lain atau diubah/dijadwal ulang (server menolak dengan kode `TERKUNCI`).
+   Kartunya menampilkan tombol **Jadwal Baru** / **Buat Jadwal Baru** (Owner/Admin) untuk kunjungan berikutnya.
+2. **Urutan antrean hari ini**: *Terjadwal* paling atas, lalu Hadir, Sedang Tindakan, Menunggu Kasir, dan *Selesai* paling bawah
+   (kartu *Antrean Hari Ini* di Overview dan tampilan *List* di Jadwal; dalam status yang sama urut jam).
+3. **Tanya AI** (menu baru, semua peran): asisten untuk pertanyaan aplikasi, database, teknis, dan operasional. Memakai penyedia di
+   Integrasi → AI (aksi `ai.tanya` di `AI.gs`). Konteks = panduan bawaan + struktur tab + ringkasan angka hari ini sesuai peran; tanpa nama pasien
+   atau rahasia. Batas 30 pertanyaan/10 menit per akun. Frontend: `docs/js/tanya.js`.
+4. **Beranda HP**: kartu *Antrean Hari Ini* tampil di atas grafik *Tren Kunjungan* (layar < 900 px; komputer tidak berubah).
+5. **Shift 1 & Shift 2**: Owner mengatur jam di Profil Klinik → Pengaturan (`Pengaturan.shift_1/shift_2`, bawaan 09:00–15:00 & 15:00–21:00).
+   Jadwal praktik dokter per hari: Shift 1 / Shift 2 / Shift 1 + 2 / Jam lain. Kode shift (`S1`, `S2`, `S12`) ikut jam shift terbaru.
+
+Upgrade dari v1.4.0: tempel ulang 6 berkas backend (berubah: `Logika.gs`, `AI.gs`), Deploy → Manage deployments → Edit → **New version**.
+Tidak ada kolom/tab baru (`sinkronSkema` tidak wajib). Unggah ulang folder `docs/` (berkas baru `docs/js/tanya.js`), pertahankan `docs/js/config.js` lama.

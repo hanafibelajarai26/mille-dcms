@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — AI.gs (v1.3.0) — Penyedia AI multi-penyedia + "Isi dengan AI"
+ * MILLE DCMS — AI.gs (v1.5.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI
  * ---------------------------------------------------------------------
  * Pola skill setup-ai-api, disesuaikan dengan mesin DB aplikasi ini
  * (tabel Pengaturan_AI berkunci kolom `id`, tulis lewat kunci_/CC.handle).
@@ -416,6 +416,25 @@ function apiAiTemplateWA_(ctx, d) {
   return { nama: aiTeks_(x.nama, 60) || aiPotong_(tujuan, 40), isi: isi, penyedia: h.penyedia, model: h.model };
 }
 
+/* ======================= v1.5.0: TANYA AI (asisten operator) ======================= */
+/** d: { pesan, riwayat: [{ r: 'u'|'a', t }] } → { jawab, penyedia, model, ms }.
+ *  Pengetahuan aplikasi + ringkasan data hari ini dibangun CC.tanyaPrompt (Logika.gs, sesuai peran).
+ *  Batas 30 pertanyaan / 10 menit per akun supaya kuota penyedia tidak habis. */
+function apiAiTanya_(ctx, d) {
+  var pesan = aiTeks_(d.pesan, 2000);
+  if (pesan.length < 2) throw galat_('VALIDATION', 'Tulis pertanyaannya dulu.');
+  var riwayat = (Array.isArray(d.riwayat) ? d.riwayat : []).slice(-8).map(function (m) { return { r: m && m.r === 'a' ? 'a' : 'u', t: aiTeks_(m && m.t, 1500) }; });
+  var c = CacheService.getScriptCache(), kunciBatas = 'aitanya_' + ctx.u.u, n = +(c.get(kunciBatas) || 0);
+  if (n >= 30) throw galat_('BATAS', 'Terlalu banyak pertanyaan dalam 10 menit. Tunggu sebentar lalu coba lagi.');
+  c.put(kunciBatas, String(n + 1), 600);
+  var h;
+  try { h = aiJalankan_(CC.tanyaPrompt(ctx.u, pesan, riwayat), { json: false, maxToken: 1500 }); }
+  catch (e) { var g = galat_('AI_GAGAL', e.message); g.percobaan = e.percobaan; throw g; }
+  var jawab = String(h.teks || '').trim();
+  if (!jawab) throw galat_('AI_GAGAL', 'AI tidak memberi jawaban. Coba ulangi pertanyaannya.');
+  return { jawab: aiPotong_(jawab, 8000), penyedia: h.penyedia, model: h.model, ms: h.ms };
+}
+
 /** Daftarkan aksi ai.* ke registry CC.A (dipanggil dari daftarAksiIntegrasi_). */
 function aiDaftarAksi_() {
   var O = ['owner'];
@@ -428,6 +447,7 @@ function aiDaftarAksi_() {
   CC.A['ai.uji'] = { roles: O, fn: apiAiUji_ };
   CC.A['ai.isi'] = { roles: AI_PERAN_ISI, fn: apiAiIsi_ };
   CC.A['ai.templateWA'] = { roles: ['owner', 'admin'], fn: apiAiTemplateWA_ };
+  CC.A['ai.tanya'] = { roles: ['owner', 'dokter', 'perawat', 'admin'], fn: apiAiTanya_ };   // v1.5.0
 }
 /** Pemicu berkala (opsional): salin statistik pemakaian dari Properties ke sheet. */
 function aiFlushPemakaian_() {

@@ -123,7 +123,7 @@ cek('setelah owner mematikan → kwitansi WA tidak dikirim', by6 && !by6.wa && !
 console.log('\n# 6. Rencana tindakan dihapus dari form jadwal');
 const j7 = S.post('jadwal.simpan', { data: { pasien_id: p2.id, dokter_id: dok.id, tanggal: hariIni, jam: '15:00', jenis: 'Konsultasi' } }, TA).data;
 cek('jadwal baru tanpa rencana tindakan', j7 && baris('Jadwal', j7.id)[kol('Jadwal', 'tindakan_id')] === '');
-ok(S.post('jadwal.simpan', { data: { id: j1.id, pasien_id: p1.id, dokter_id: dok.id, tanggal: hariIni, jam: '09:15', jenis: 'Tindakan' } }, TA), 'ubah jadwal lama tanpa kolom rencana');
+ok(S.post('jadwal.simpan', { data: { id: j7.id, pasien_id: p2.id, dokter_id: dok.id, tanggal: hariIni, jam: '15:15', jenis: 'Konsultasi' } }, TA), 'ubah jadwal lama tanpa kolom rencana');   // v1.5.0: j1 sudah Selesai (terkunci)
 cek('rencana tindakan lama tetap tersimpan', baris('Jadwal', j1.id)[kol('Jadwal', 'tindakan_id')] === 'TDK-TAMBAL');
 
 console.log('\n# 7. Dokter hanya melihat data pasien');
@@ -148,7 +148,7 @@ ok(S.post('metode.simpan', { data: { jenis: 'Lainnya', nama: 'EDC BCA', bank: 'b
 cek('metode non-bank tidak menyimpan bank', S.post('metode.list', {}, TA).data.items.find(x => x.nama === 'EDC BCA').bank === '');
 const ctxL = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../shared/logika.js', 'utf8') + ';this.CC=CC;', ctxL);
 const db = ctxL.CC.deteksiBank;
-cek('versi logika 1.4.0', ctxL.CC.VERSI === '1.4.0');
+cek('versi logika ≥ 1.4.0', ctxL.CC.VERSI >= '1.4.0');
 cek('deteksi bank dari teks', db('Transfer BRI Syariah') === 'bsi' && db('blu by BCA Digital') === 'blu' && db('Bank Mandiri') === 'mandiri' && db('BNI 46') === 'bni' && db('CIMB Niaga') === 'cimb' && db('rekening') === '');
 cek('tidak salah tebak dari kata biasa', db('fabrikasi') === '' && db('Abri') === '');
 
