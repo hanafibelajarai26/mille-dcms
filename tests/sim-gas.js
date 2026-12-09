@@ -48,7 +48,7 @@ function buatSimulator(opsi) {
     put: (k, v, ttl) => { if (String(v).length > 100000) throw new Error('Argument too large'); cache[k] = { v: String(v), x: Date.now() + (ttl || 600) * 1000 }; },
     putAll: (m, ttl) => Object.keys(m).forEach(k => Cache.put(k, m[k], ttl)),
     getAll: ks => { const o = {}; ks.forEach(k => { const v = Cache.get(k); if (v != null) o[k] = v; }); return o; },
-    remove: k => { delete cache[k]; }
+    remove: k => { delete cache[k]; }, removeAll: ks => ks.forEach(k => { delete cache[k]; })
   };
   /* ---------- Properties ---------- */
   const props = {};
@@ -102,7 +102,7 @@ function buatSimulator(opsi) {
     base64Decode: s => toSigned(Buffer.from(s, 'base64')),
     base64DecodeWebSafe: s => toSigned(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
     newBlob: (bytes, mime, nama) => ({ bytes, mime, nama, getDataAsString: () => toBuf(bytes).toString('utf8') }),
-    formatDate: fmt
+    formatDate: fmt, sleep() { }
   };
   const ctx = {
     console: opsi.diam ? { log() { }, warn() { }, error() { } } : console,
@@ -113,16 +113,20 @@ function buatSimulator(opsi) {
     LockService: { getScriptLock: () => Lock },
     DriveApp: Drive, Utilities, Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; }, getContent() { return this.s; } }), MimeType: { JSON: 'json' } },
+    HtmlService: { createHtmlOutput: s => ({ s, html: true, getContent() { return this.s; } }) },
+    UrlFetchApp: { fetch: (url, o) => { hitung.fetch = (hitung.fetch || 0) + 1; const h = opsi.fetch || (() => ({ code: 599, body: '{}' })); const r = h(url, o || {}) || { code: 599, body: '{}' };
+      const body = typeof r.body === 'string' ? r.body : JSON.stringify(r.body); return { getResponseCode: () => r.code || 200, getContentText: () => body, getBlob: () => ({ getBytes: () => Array.from(Buffer.from(r.bytes || 'FOTO')) }) }; } },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() { } }), atHour: () => ({ everyDays: () => ({ inTimezone: () => ({ create() { } }) }) }) }) }) }
   };
   vm.createContext(ctx);
-  ['backend/Logika.gs', 'backend/Kode.gs', 'backend/Setup.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  ['backend/Logika.gs', 'backend/Kode.gs', 'backend/Setup.gs', 'backend/AI.gs', 'backend/Integrasi.gs'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
 
   function eks(fn) { hitung.eksekusi++; vm.runInContext('_DB={};_PEND={};_PROP=null;_PROP_UBAH={};_VERS=null;_SS=null;', ctx); return fn(); }
   return {
     ctx, hitung, sheets, props, cache, files,
     post(action, payload, token) { return eks(() => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ action, payload, token }) } }).getContent())); },
     mentah(body) { return eks(() => JSON.parse(ctx.doPost({ postData: { contents: body } }).getContent())); },
+    telegram(update, tg) { return eks(() => ctx.doPost({ parameter: { tg }, postData: { contents: JSON.stringify(update) } }).getContent()); },
     get(param) { return eks(() => JSON.parse(ctx.doGet({ parameter: param }).getContent())); },
     jalankan(fn) { return eks(() => ctx[fn]()); },
     ukur(label, fn) { const r0 = hitung.baca, w0 = hitung.tulis, e0 = hitung.eksekusi; const res = fn(); const u = { eksekusi: hitung.eksekusi - e0, baca: hitung.baca - r0, tulis: hitung.tulis - w0, cached: !!(res && res.cached) }; return { res, u }; }

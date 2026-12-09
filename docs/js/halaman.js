@@ -536,6 +536,7 @@
         saatBuka: function (b) {
           M.isiForm(b, { nama: p.nama, wa: p.wa, jk: p.jk, tgl_lahir: p.tgl_lahir, nik: p.nik, alamat: p.alamat, alergi: p.alergi, pasien_lama: p.pasien_lama, no_rm_lama: p.no_rm_lama, optout_wa: p.optout_wa });
           var cb = $('#cbLama', b), f = $('#fRmLama', b); var sinkron = function () { f.style.display = cb.checked ? '' : 'none'; }; cb.onchange = sinkron; sinkron();
+          if (W.AIIsi) AIIsi.pasien(b);                                          // v1.3.0: Isi dengan AI
         }
       });
       function simpan(api, btn, abaikan) {
@@ -612,6 +613,7 @@
           if ($('#odo', b)) Komp.odontogram($('#odo', b), x.gigi);
           if ($('#tdk', b)) Komp.tindakan($('#tdk', b), x.tindakan_kode, x.rincian_tindakan);
           Komp.lampiran($('#lamp', b), lama ? 'riwayat_lama' : 'pasien', p.id, x.lampiran);
+          if (W.AIIsi && !scan) AIIsi.rm(b, { lama: lama });                    // v1.3.0: Isi dengan AI
           if (lama) {
             var t = $('#tglL', b), h = $('[name=tgl_tindakan]', b); t.value = x.tgl_tindakan || ''; h.value = x.tgl_tindakan || '';
             t.oninput = function () { h.value = t.value; };

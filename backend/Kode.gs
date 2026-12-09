@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.2.0';
+var APP_VERSION = '1.3.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */
@@ -21,6 +21,7 @@ function flushProp_() { if (Object.keys(_PROP_UBAH).length) { PROPS.setPropertie
 
 /* ---------------- Pintu masuk ---------------- */
 function doPost(e) {
+  if (e && e.parameter && e.parameter.tg) return telegramWebhook_(e);   // v1.3.0: bot Telegram (Integrasi.gs)
   var t0 = Date.now(), req;
   try { req = JSON.parse(e.postData.contents); }
   catch (x) { return json_({ ok: false, error: { code: 'VALIDATION', message: 'Format permintaan tidak valid.' } }); }
@@ -284,6 +285,7 @@ function diDalamRoot_(f) {
 
 /* ---------------- Adaptor lingkungan untuk logika murni ---------------- */
 function pasangEnv_() {
+  if (!CC._integrasi) daftarAksiIntegrasi_();                          // v1.3.0: aksi ai.* & integrasi.* (Integrasi.gs, AI.gs)
   if (CC.env && CC.env.server) return;
   CC.env = {
     server: true,
@@ -296,6 +298,7 @@ function pasangEnv_() {
     signToken: signToken_, verifyToken: verifyToken_,
     prop: function (k) { return prop_(k); },
     setProp: function (k, v) { if (POLA_RAHASIA.test(k) && k.indexOf('REV_') !== 0) throw new Error('Properti rahasia hanya lewat fungsi khusus.'); setProp_(k, v); },
+    setRahasia: setRahasia_, verifikasiGoogle: verifikasiGoogle_,
     cacheGet: function (k) { return CacheService.getScriptCache().get(k); },
     cachePut: function (k, v, ttl) { CacheService.getScriptCache().put(k, String(v), ttl || 600); },
     lock: kunci_,
@@ -317,6 +320,7 @@ function hangatkan_(lingkup) {
 }
 /** Pemicu 5 menit (opsional, lihat pasangPemicu): menjaga cache tabel tetap terisi. */
 function pemicuHangat() {
+  try { notifHarianWA_(); } catch (e) { console.error('Notifikasi harian WA: ' + e); }
   try { kirimAntreanWA_(); } catch (e) { console.error('Antrean WA: ' + e); }
   if (prop_('KEEP_WARM', 'on') !== 'off') hangatkan_('tick');
 }

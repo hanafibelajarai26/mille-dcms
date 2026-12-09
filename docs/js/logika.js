@@ -15,7 +15,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
 (function (CC) {
   'use strict';
 
-  CC.VERSI = '1.2.0';
+  CC.VERSI = '1.3.0';
   CC.A = {};             // registry aksi: { roles, tulis, publik, tanpaKunci, fn(ctx, p) }
 
   /* ---------------- KONSTANTA ---------------- */
@@ -31,7 +31,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
      Tab Fase 2–4 ikut dibuat agar skema lengkap sejak awal. */
   CC.SKEMA = {
     Pengaturan: ['id', 'nilai', 'keterangan'],
-    Pengguna: ['id', 'nama', 'peran', 'username', 'hash', 'salt', 'aktif', 'wajib_ganti', 'ref_tipe', 'ref_id', 'login_terakhir', 'dibuat'],
+    Pengguna: ['id', 'nama', 'peran', 'username', 'hash', 'salt', 'aktif', 'wajib_ganti', 'ref_tipe', 'ref_id', 'login_terakhir', 'dibuat', 'email'],
     Preferensi_Pengguna: ['id', 'sidebar', 'lipat', 'tema', 'diubah'],
     Dokter: ['id', 'nama', 'gelar', 'spesialisasi', 'sip', 'wa', 'foto', 'jadwal_praktik', 'warna', 'status', 'pengguna_id', 'dibuat', 'diubah'],
     Pegawai: ['id', 'nama', 'jabatan', 'wa', 'foto', 'tgl_gabung', 'status', 'pengguna_id', 'dibuat', 'diubah'],
@@ -52,7 +52,9 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     Pengeluaran: ['id', 'tanggal', 'kategori', 'nominal', 'keterangan', 'nota', 'dicatat_oleh'],
     Log_WA: ['id', 'waktu', 'pasien_id', 'jenis', 'mode', 'status', 'tujuan', 'pesan', 'ref_id', 'oleh'],
     Template_WA: ['id', 'jenis', 'isi'],
-    Audit_Log: ['id', 'waktu', 'pengguna', 'aksi', 'sheet', 'data_id', 'ringkas']
+    Audit_Log: ['id', 'waktu', 'pengguna', 'aksi', 'sheet', 'data_id', 'ringkas'],
+    /* v1.3.0 Integrasi: penyedia AI (kunci API di Script Properties AI_KEY_<id>, BUKAN di sini) */
+    Pengaturan_AI: ['id', 'penyedia', 'model', 'urutan', 'status', 'jenis_api', 'endpoint', 'batas', 'pemakaian_hari_ini', 'tanggal_pemakaian', 'total_berhasil', 'total_gagal', 'rata_ms', 'terakhir_error', 'diperbarui']
   };
   /* Kolom yang wajib berformat teks (nol di depan / tanggal bulan-saja tidak berubah) */
   CC.KOLOM_TEKS = 'semua';
@@ -71,6 +73,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
     { id: 'master', label: 'Master Data', ikon: 'database', roles: ['owner'], grup: 'pengaturan' },
     { id: 'tim', label: 'Tim Klinik', ikon: 'user-cog', roles: ['owner', 'admin'], grup: 'pengaturan' },
     { id: 'klinik', label: 'Profil Klinik', ikon: 'building-2', roles: ['owner'], grup: 'pengaturan' },
+    { id: 'integrasi', label: 'Integrasi', ikon: 'plug', roles: ['owner'], grup: 'pengaturan' },
     { id: 'akun', label: 'Akun Saya', ikon: 'circle-user', roles: SEMUA, grup: 'akun' }
   ];
   CC.BAWAH = {
@@ -175,7 +178,8 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       if (a.roles && !bolehPeran(u, a.roles)) return { ok: false, error: { code: 'FORBIDDEN', message: 'Peran Anda tidak memiliki akses untuk aksi ini.' } };
     }
     try {
-      var data = (a.tulis && !a.tanpaKunci) ? env().lock(function () { return a.fn(ctx, p); }) : a.fn(ctx, p);
+      var jalan = function () { var r = a.fn(ctx, p); if (a.tulis && CC.setelahTulis) CC.setelahTulis(req.action, ctx, p, r); return r; };
+      var data = (a.tulis && !a.tanpaKunci) ? env().lock(jalan) : jalan();
       res = { ok: true, data: data };
     } catch (e) {
       res = { ok: false, error: { code: e.code || 'SERVER', message: e.message || String(e), fields: e.fields || null } };
@@ -1455,17 +1459,17 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
    * PENGINGAT WHATSAPP — PRD F7 (pola gas-notifikasi-wa-crm)
    * Semi-otomatis: tombol wa.me berisi teks. Otomatis: antrean → pemicu Fonnte.
    * ===================================================================== */
-  var LABEL_WA = { h1: 'Pengingat H-1 jadwal', kontrol: 'Kontrol rutin', cicilan_h3: 'Cicilan H-3', cicilan_h0: 'Cicilan jatuh tempo hari ini', tunggakan: 'Penagihan halus', bebas: 'Pesan bebas' };
+  var LABEL_WA = { h1: 'Pengingat H-1 jadwal', kontrol: 'Kontrol rutin', cicilan_h3: 'Cicilan H-3', cicilan_h0: 'Cicilan jatuh tempo hari ini', tunggakan: 'Penagihan halus', jadwal_baru: 'Konfirmasi jadwal baru', bayar: 'Terima kasih & kwitansi', bebas: 'Pesan bebas' };
   function isiTemplate(isi, v) { return str(isi).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
   function rupiah(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function tglIndo(t) { var B = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']; return /^\d{4}-\d{2}-\d{2}$/.test(t) ? +t.slice(8, 10) + ' ' + B[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4) : t; }
   function kandidatWA() {
-    var today = env().today(), besok = tambahHari(today, 1), h3 = tambahHari(today, 3), s = pengaturan();
+    var s = pengaturan(), nf = notifWA(s), today = env().today(), besok = tambahHari(today, nf.hari_jadwal), h3 = tambahHari(today, nf.hari_cicilan);
     var tpl = {}; db().all('Template_WA').forEach(function (t) { tpl[t.jenis] = t.isi; });
     var pMap = petaPasien(), dMap = petaDokter(), out = [];
     var terkirim = {}; db().all('Log_WA').forEach(function (l) { if (l.ref_id && str(l.waktu).slice(0, 10) >= tambahHari(today, -6) && l.status !== 'Gagal') terkirim[l.ref_id] = l.status; });
     function dorong(jenis, x, ref, v, tgl) {
-      if (!x) return; v.nama = str(x.nama).split(' ')[0]; v.nama_klinik = s.nama_klinik;
+      if (!x || !nf.aktif[jenis]) return; v.nama = str(x.nama).split(' ')[0]; v.nama_klinik = s.nama_klinik;
       out.push({ kunci: ref, jenis: jenis, label: LABEL_WA[jenis], pasien_id: x.id, pasien: x.nama, wa: x.wa || '', optout: ya(x.optout_wa), tanggal: tgl, pesan: isiTemplate(tpl[jenis], v), status: terkirim[ref] || '' });
     }
     db().all('Jadwal').forEach(function (j) { if (j.tanggal === besok && j.status === 'Terjadwal') dorong('h1', pMap[j.pasien_id], 'h1:' + j.id, { tanggal: tglIndo(j.tanggal), jam: j.jam, dokter: namaDokter(dMap[j.dokter_id]) }, j.tanggal); });
@@ -1504,7 +1508,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
         mode: s.mode_wa === 'otomatis' ? 'otomatis' : 'semi', token_ada: !!env().prop('FONNTE_TOKEN'), demo: !!env().demo,
         antrean: kandidatWA(), template: db().all('Template_WA').map(function (t) { return { id: t.id, jenis: t.jenis, label: LABEL_WA[t.jenis] || t.jenis, isi: t.isi }; }),
         log: log, optout: db().all('Pasien').filter(function (x) { return ya(x.optout_wa); }).map(function (x) { return { id: x.id, nama: x.nama, no_rm: x.no_rm, wa: x.wa }; }),
-        variabel: ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{nama_klinik}']
+        variabel: ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{no_kwitansi}', '{nama_klinik}']
       };
     }
   });
@@ -1525,7 +1529,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var mau = {}; (p.kunci || []).forEach(function (k) { mau[k] = 1; });
       var kand = kandidatWA().filter(function (k) { return mau[k.kunci] && !k.status && !k.optout && normWA(k.wa); });
       var demo = !!env().demo, now = env().nowStr();
-      if (!demo && !env().prop('FONNTE_TOKEN')) throw galat('VALIDATION', 'Token Fonnte belum disimpan. Jalankan simpanTokenFonnte() di editor Apps Script, atau pakai mode semi-otomatis.');
+      if (!demo && !env().prop('FONNTE_TOKEN')) throw galat('VALIDATION', 'Token Fonnte belum disimpan. Owner dapat menyimpannya di menu Integrasi → WhatsApp, atau pakai mode semi-otomatis.');
       db().insert('Log_WA', kand.map(function (k) { return { id: id('WA'), waktu: now, pasien_id: k.pasien_id, jenis: k.jenis, mode: 'Otomatis', status: demo ? 'Terkirim (demo)' : 'Antri', tujuan: normWA(k.wa), pesan: k.pesan, ref_id: k.kunci, oleh: ctx.u.n }; }));
       return { masuk: kand.length, dilewati: Object.keys(mau).length - kand.length };
     }
@@ -1552,6 +1556,195 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       var m = p.mode === 'otomatis' ? 'otomatis' : 'semi'; setPengaturan({ mode_wa: m }); audit(ctx, 'UBAH', 'Pengaturan', 'mode_wa', m); return { mode: m };
     }
   });
+
+  /* =====================================================================
+   * INTEGRASI (v1.3.0) — Login Google, pengaturan notifikasi WhatsApp,
+   * daftar chat Telegram, status AI. Rahasia hanya lewat env().setRahasia
+   * (server: Script Properties dengan allowlist). Panggilan HTTP ke Google,
+   * Fonnte, penyedia AI, dan Telegram ada di backend Integrasi.gs & AI.gs.
+   * ===================================================================== */
+  CC.TEMPLATE_WA_BARU = [
+    ['jadwal_baru', 'Halo {nama}, jadwal Anda di {nama_klinik} sudah kami catat: {tanggal} pukul {jam} dengan {dokter}. Sampai jumpa!'],
+    ['bayar', 'Terima kasih {nama}, pembayaran Rp{nominal} sudah kami terima (kwitansi {no_kwitansi}). Semoga lekas pulih. – {nama_klinik}']
+  ];
+  var NOTIF_AWAL = { aktif: { h1: true, kontrol: true, cicilan_h3: true, cicilan_h0: true, tunggakan: true, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_cicilan: 3, kirim_harian: false, jam_kirim: 8 };
+  function notifWA(s) {
+    var o = json((s || pengaturan()).wa_notif, {}) || {}, a = o.aktif || {}, h = { aktif: {} };
+    Object.keys(NOTIF_AWAL.aktif).forEach(function (k) { h.aktif[k] = k in a ? !!a[k] : NOTIF_AWAL.aktif[k]; });
+    h.hari_jadwal = Math.min(3, Math.max(1, num(o.hari_jadwal) || NOTIF_AWAL.hari_jadwal));
+    h.hari_cicilan = Math.min(7, Math.max(1, num(o.hari_cicilan) || NOTIF_AWAL.hari_cicilan));
+    h.kirim_harian = !!o.kirim_harian;
+    h.jam_kirim = Math.min(20, Math.max(6, num(o.jam_kirim) || NOTIF_AWAL.jam_kirim));
+    return h;
+  }
+  CC.notifWA = notifWA;
+  function pastikanTemplateWA() {
+    var ada = {}; db().all('Template_WA').forEach(function (t) { ada[t.jenis] = 1; });
+    var baru = CC.TEMPLATE_WA_BARU.filter(function (t) { return !ada[t[0]]; }).map(function (t) { return { id: 'TPL-' + t[0], jenis: t[0], isi: t[1] }; });
+    if (baru.length) db().insert('Template_WA', baru);
+  }
+  function waOtomatisSiap() { return pengaturan().mode_wa === 'otomatis' && (!!env().demo || !!env().prop('FONNTE_TOKEN')); }
+  /* Masukkan satu pesan ke antrean otomatis (dikirim pemicu Fonnte bertahap). */
+  function antreWA(ctx, x, jenis, v, ref) {
+    if (!x || ya(x.optout_wa)) return false;
+    var wa = normWA(x.wa); if (!wa) return false;
+    if (ref && db().all('Log_WA').some(function (l) { return l.ref_id === ref && l.status !== 'Gagal'; })) return false;
+    var tpl = ''; db().all('Template_WA').forEach(function (t) { if (t.jenis === jenis) tpl = t.isi; });
+    if (!tpl) CC.TEMPLATE_WA_BARU.forEach(function (t) { if (t[0] === jenis) tpl = t[1]; });
+    if (!tpl) return false;
+    v.nama = str(x.nama).split(' ')[0]; v.nama_klinik = pengaturan().nama_klinik;
+    db().insert('Log_WA', [{ id: id('WA'), waktu: env().nowStr(), pasien_id: x.id, jenis: jenis, mode: 'Otomatis', status: env().demo ? 'Terkirim (demo)' : 'Antri', tujuan: wa, pesan: isiTemplate(tpl, v).slice(0, 1000), ref_id: ref || '', oleh: ctx && ctx.u ? ctx.u.n : 'Sistem' }]);
+    return true;
+  }
+  /* Dipanggil CC.handle setelah aksi tulis berhasil (di dalam kunci yang sama). Tidak pernah menggagalkan aksi utama. */
+  CC.setelahTulis = function (nama, ctx, p, r) {
+    if (nama !== 'jadwal.simpan' && nama !== 'kasir.bayar' && nama !== 'cicilan.bayar') return;
+    try {
+      if (!r || !r.id || !waOtomatisSiap()) return;
+      var nf = notifWA();
+      if (nama === 'jadwal.simpan') {
+        if (!nf.aktif.jadwal_baru || r.no_antrean === undefined) return;          // hanya jadwal baru, bukan ubah
+        var j = db().get('Jadwal', r.id); if (!j) return;
+        antreWA(ctx, db().get('Pasien', j.pasien_id), 'jadwal_baru', { tanggal: tglIndo(j.tanggal), jam: j.jam, dokter: namaDokter(db().get('Dokter', j.dokter_id)) }, 'jb:' + j.id);
+      } else {
+        if (!nf.aktif.bayar) return;
+        var b = db().get('Pembayaran', r.id); if (!b) return;
+        antreWA(ctx, db().get('Pasien', b.pasien_id), 'bayar', { nominal: rupiah(b.nominal), no_kwitansi: b.no_kwitansi, tanggal: tglIndo(b.tanggal) }, 'by:' + b.id);
+      }
+    } catch (e) { if (env().log) env().log('Notifikasi WA: ' + (e.stack || e)); }
+  };
+  /* Pemicu harian (server): antrekan semua pengingat yang aktif & siap kirim. Dipanggil di dalam kunci. */
+  CC.antreHarianWA = function () {
+    if (!waOtomatisSiap() || !notifWA().kirim_harian) return 0;
+    var now = env().nowStr(), rows = kandidatWA().filter(function (k) { return !k.status && !k.optout && normWA(k.wa); }).map(function (k) {
+      return { id: id('WA'), waktu: now, pasien_id: k.pasien_id, jenis: k.jenis, mode: 'Otomatis', status: env().demo ? 'Terkirim (demo)' : 'Antri', tujuan: normWA(k.wa), pesan: k.pesan, ref_id: k.kunci, oleh: 'Sistem (otomatis)' };
+    });
+    if (rows.length) db().insert('Log_WA', rows);
+    return rows.length;
+  };
+
+  var RAHASIA_INTEGRASI = { GOOGLE_CLIENT_ID: 'Client ID Google', FONNTE_TOKEN: 'Token Fonnte', TELEGRAM_BOT_TOKEN: 'Token bot Telegram' };
+  function setRahasia(k, v) { (env().setRahasia || env().setProp)(k, v); }
+  function tgDaftar(s) { var a = json((s || pengaturan()).tg_chat, []); return Array.isArray(a) ? a : []; }
+  /* Akun yang terhubung dengan chat Telegram (null bila tidak terdaftar / nonaktif) */
+  CC.tgAkun = function (chatId) {
+    var c = tgDaftar().filter(function (x) { return String(x.chat_id) === String(chatId); })[0];
+    var a = c ? db().get('Pengguna', c.pengguna_id) : null;
+    return a && aktif(a) ? a : null;
+  };
+  function aiAktifJumlah() { return db().all('Pengaturan_AI').filter(function (r) { return r.status === 'Aktif' && !!env().prop('AI_KEY_' + r.id); }).length; }
+
+  aksi('integrasi.status', {
+    roles: ['owner'], fn: function () {
+      var s = pengaturan(), e = env(), tpl = {};
+      db().all('Template_WA').forEach(function (t) { tpl[t.jenis] = t; });
+      CC.TEMPLATE_WA_BARU.forEach(function (t) { if (!tpl[t[0]]) tpl[t[0]] = { id: 'TPL-' + t[0], jenis: t[0], isi: t[1], belum: true }; });
+      var akun = db().all('Pengguna').map(function (a) { return { id: a.id, nama: a.nama, peran: a.peran, label_peran: LABEL_PERAN[a.peran] || a.peran, username: a.username, email: str(a.email), aktif: aktif(a) }; });
+      var nm = {}; akun.forEach(function (a) { nm[a.id] = a; });
+      var ai = db().all('Pengaturan_AI');
+      return {
+        demo: !!e.demo,
+        google: { client_id: e.prop('GOOGLE_CLIENT_ID'), akun: akun, terdaftar: akun.filter(function (a) { return a.email && a.aktif; }).length },
+        wa: {
+          mode: s.mode_wa === 'otomatis' ? 'otomatis' : 'semi', token_ada: !!e.prop('FONNTE_TOKEN'), token_samar: e.samarkan(e.prop('FONNTE_TOKEN')), notif: notifWA(s),
+          template: Object.keys(LABEL_WA).filter(function (k) { return tpl[k]; }).map(function (k) { return { id: tpl[k].id, jenis: k, label: LABEL_WA[k], isi: tpl[k].isi, belum: !!tpl[k].belum }; }),
+          variabel: ['{nama}', '{tanggal}', '{jam}', '{dokter}', '{nominal}', '{no_kwitansi}', '{nama_klinik}']
+        },
+        ai: { total: ai.length, aktif: aiAktifJumlah() },
+        telegram: {
+          token_ada: !!e.prop('TELEGRAM_BOT_TOKEN'), token_samar: e.samarkan(e.prop('TELEGRAM_BOT_TOKEN')), webhook: !!e.prop('TELEGRAM_WEBHOOK_SECRET'), bot: e.prop('TELEGRAM_BOT_NAMA'),
+          chat: tgDaftar(s).map(function (c) { var a = nm[c.pengguna_id] || {}; return { chat_id: String(c.chat_id), pengguna_id: c.pengguna_id, nama: a.nama || '(akun dihapus)', peran: a.label_peran || '', aktif: !!a.aktif, ditambah: c.ditambah || '' }; })
+        }
+      };
+    }
+  });
+  aksi('integrasi.simpanRahasia', {
+    roles: ['owner'], tulis: true, fn: function (ctx, p) {
+      var k = str(p.kunci), v = str(p.nilai), hapus = v === '__HAPUS__';
+      if (!RAHASIA_INTEGRASI[k]) throw galat('VALIDATION', 'Kunci tidak dikenal.');
+      if (!hapus) {
+        if (!v) throw galat('VALIDATION', 'Tempel nilainya dulu.', { nilai: 'Wajib diisi' });
+        if (/\s/.test(v) || v.length > 300) throw galat('VALIDATION', 'Format tidak valid (tanpa spasi).', { nilai: 'Tanpa spasi' });
+        if (k === 'GOOGLE_CLIENT_ID' && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) throw galat('VALIDATION', 'Client ID Google berakhiran .apps.googleusercontent.com', { nilai: 'Contoh: 1234-abcd.apps.googleusercontent.com' });
+        if (k === 'TELEGRAM_BOT_TOKEN' && !/^\d{5,15}:[\w-]{30,}$/.test(v)) throw galat('VALIDATION', 'Token bot Telegram berbentuk 123456789:ABCdef… (dari @BotFather).', { nilai: 'Salin persis dari BotFather' });
+      }
+      setRahasia(k, hapus ? '' : v);
+      if (k === 'TELEGRAM_BOT_TOKEN') { setRahasia('TELEGRAM_WEBHOOK_SECRET', ''); setRahasia('TELEGRAM_BOT_NAMA', ''); }   // token baru → webhook dipasang ulang
+      audit(ctx, 'INTEGRASI', 'Script Properties', k, hapus ? 'dihapus' : 'diperbarui');
+      return { ada: !hapus, samar: k === 'GOOGLE_CLIENT_ID' ? (hapus ? '' : v) : env().samarkan(hapus ? '' : v), pesan: RAHASIA_INTEGRASI[k] + (hapus ? ' dihapus.' : ' tersimpan.') };
+    }
+  });
+  aksi('integrasi.akunEmail', {
+    roles: ['owner'], tulis: true, fn: function (ctx, p) {
+      var a = db().get('Pengguna', str(p.id)); if (!a) throw galat('NOT_FOUND', 'Akun tidak ditemukan.');
+      var email = kecil(p.email);
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw galat('VALIDATION', 'Email tidak valid.', { email: 'Contoh: nama@gmail.com' });
+      if (email && db().all('Pengguna').some(function (x) { return x.id !== a.id && kecil(x.email) === email; })) throw galat('VALIDATION', 'Email ini sudah dipakai akun lain.', { email: 'Sudah dipakai' });
+      db().update('Pengguna', a.id, { email: email });
+      audit(ctx, 'UBAH', 'Pengguna', a.id, 'email login Google: ' + (email || '(dihapus)'));
+      return { id: a.id, email: email };
+    }
+  });
+  aksi('integrasi.waNotif', {
+    roles: ['owner'], tulis: true, fn: function (ctx, p) {
+      var kv = {}, n = p.notif;
+      if (p.mode !== undefined) { if (['semi', 'otomatis'].indexOf(p.mode) < 0) throw galat('VALIDATION', 'Mode tidak dikenal.'); kv.mode_wa = p.mode; }
+      if (n) {
+        var aktifBaru = {}; Object.keys(NOTIF_AWAL.aktif).forEach(function (k) { aktifBaru[k] = !!(n.aktif || {})[k]; });
+        var hj = num(n.hari_jadwal), hc = num(n.hari_cicilan), jk = num(n.jam_kirim), f = {};
+        if (hj < 1 || hj > 3) f.hari_jadwal = '1–3 hari';
+        if (hc < 1 || hc > 7) f.hari_cicilan = '1–7 hari';
+        if (jk < 6 || jk > 20) f.jam_kirim = 'Jam 06–20';
+        if (Object.keys(f).length) throw galat('VALIDATION', 'Periksa kembali isian yang ditandai.', f);
+        kv.wa_notif = JSON.stringify({ aktif: aktifBaru, hari_jadwal: hj, hari_cicilan: hc, kirim_harian: !!n.kirim_harian, jam_kirim: jk });
+      }
+      setPengaturan(kv); pastikanTemplateWA();
+      audit(ctx, 'UBAH', 'Pengaturan', 'wa_notif', Object.keys(kv).join(', '));
+      var s = pengaturan();
+      return { mode: s.mode_wa, notif: notifWA(s), peringatan: s.mode_wa === 'otomatis' && !env().demo && !env().prop('FONNTE_TOKEN') ? 'Mode otomatis butuh token Fonnte. Sampai token disimpan, kirim pesan lewat tombol wa.me.' : '' };
+    }
+  });
+  aksi('integrasi.tgChat', {
+    roles: ['owner'], tulis: true, fn: function (ctx, p) {
+      var daftar = tgDaftar();
+      if (p.hapus) {
+        daftar = daftar.filter(function (c) { return String(c.chat_id) !== str(p.hapus); });
+        audit(ctx, 'HAPUS', 'Pengaturan', 'tg_chat', 'chat ' + str(p.hapus));
+      } else {
+        var cid = str(p.chat_id), a = db().get('Pengguna', str(p.pengguna_id)), f = {};
+        if (!/^-?\d{4,15}$/.test(cid)) f.chat_id = 'Chat ID berupa angka (dikirim bot saat Anda mengetik /start)';
+        if (!a || !aktif(a)) f.pengguna_id = 'Pilih akun aktif';
+        if (daftar.some(function (c) { return String(c.chat_id) === cid; })) f.chat_id = 'Chat ID ini sudah terdaftar';
+        if (Object.keys(f).length) throw galat('VALIDATION', 'Periksa kembali isian yang ditandai.', f);
+        daftar.push({ chat_id: cid, pengguna_id: a.id, ditambah: env().nowStr() });
+        audit(ctx, 'TAMBAH', 'Pengaturan', 'tg_chat', 'chat ' + cid + ' → ' + a.nama);
+      }
+      setPengaturan({ tg_chat: JSON.stringify(daftar.slice(0, 50)) });
+      return { jumlah: daftar.length };
+    }
+  });
+  /* Halaman login: Client ID Google bukan rahasia (dipakai tombol Google di peramban) */
+  aksi('auth.googleConfig', { publik: true, fn: function () { return { client_id: env().prop('GOOGLE_CLIENT_ID') }; } });
+  aksi('auth.google', {
+    publik: true, tulis: true, fn: function (ctx, p) {
+      var cid = env().prop('GOOGLE_CLIENT_ID');
+      if (!cid) throw galat('VALIDATION', 'Login Google belum diaktifkan. Masuk dengan username dan sandi.');
+      if (!env().verifikasiGoogle) throw galat('VALIDATION', 'Login Google hanya tersedia bila aplikasi terhubung ke server Apps Script.');
+      var info = env().verifikasiGoogle(str(p.credential), cid), email = kecil(info && info.email);
+      if (!email) throw galat('AUTH_FAILED', 'Akun Google tidak dapat diverifikasi. Coba lagi.');
+      var row = db().all('Pengguna').filter(function (r) { return kecil(r.email) === email; })[0];
+      if (!row) throw galat('AUTH_FAILED', 'Email ' + email + ' belum terdaftar di Tim Klinik. Minta Owner menambahkannya di menu Integrasi → Login Google, atau masuk dengan username dan sandi.');
+      if (!aktif(row)) throw galat('FORBIDDEN', 'Akun ini sudah dinonaktifkan. Hubungi Owner klinik.');
+      db().update('Pengguna', row.id, { login_terakhir: env().nowStr() });
+      ctx.u = { u: row.id, r: row.peran, n: row.nama };
+      audit(ctx, 'LOGIN', 'Pengguna', row.id, 'Google ' + email);
+      return { token: buatToken(row), me: { id: row.id, nama: row.nama, peran: row.peran, wajib_ganti: false } };
+    }
+  });
+  /* Semua peran: apakah tombol "Isi dengan AI" perlu ditampilkan */
+  aksi('ai.status', { fn: function () { return { aktif: aiAktifJumlah() > 0 }; } });
+  CC.LABEL_WA = LABEL_WA;
+  CC.buatTokenSistem = function (a) { return buatToken(a); };
 
   /* =====================================================================
    * INVENTARIS — PRD F8
@@ -1777,7 +1970,7 @@ var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
       ['cicilan_h3', 'Halo {nama}, cicilan perawatan Rp{nominal} jatuh tempo {tanggal}. Terima kasih – {nama_klinik}'],
       ['cicilan_h0', 'Halo {nama}, hari ini jatuh tempo cicilan Rp{nominal}. Abaikan jika sudah membayar. – {nama_klinik}'],
       ['tunggakan', 'Halo {nama}, kami menginformasikan cicilan Rp{nominal} belum kami terima. Hubungi kami bila ada kendala. – {nama_klinik}']
-    ].map(function (t) { return { id: 'TPL-' + t[0], jenis: t[0], isi: t[1] }; });
+    ].concat(CC.TEMPLATE_WA_BARU).map(function (t) { return { id: 'TPL-' + t[0], jenis: t[0], isi: t[1] }; });
     return { Master_Kategori: kat, Master_Tindakan: tdk, Master_Paket_Ortho: paket, Master_Lain: lain, Metode_Bayar: CC.METODE_AWAL.map(function (m) { return Object.assign({}, m); }), Pengaturan: set, Template_WA: tpl };
   };
 

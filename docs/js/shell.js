@@ -51,6 +51,7 @@
         '<div class="field"><label for="lgU">Username</label><input class="in" id="lgU" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="mis. drg.andi" required></div>' +
         '<div class="field"><label for="lgP">Sandi</label><div style="position:relative"><input class="in" id="lgP" name="password" type="password" autocomplete="current-password" placeholder="Masukkan sandi" required style="padding-right:52px"><button type="button" class="ib" id="lgLihat" style="position:absolute;right:2px;top:2px" aria-label="Tampilkan sandi">' + ik('eye') + '</button></div></div>' +
         '<button class="btn penuh" id="lgBtn">Masuk</button>' +
+        '<div id="lgGoogle"></div>' +
         (CFG.DEMO ? '<div class="demo-akun"><b>Mode Demo</b> — data contoh di peramban ini saja (backend belum dihubungkan). Pilih akun:<br>' +
           [['owner', 'Owner'], ['drg.andi', 'Dokter'], ['rina', 'Perawat'], ['dewi', 'Admin']].map(function (a) { return '<button type="button" data-demo="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') +
         '<div class="muted kecil" style="text-align:center">Mille DCMS v' + esc(W.CC ? CC.VERSI : '') + '</div></form></div>';
@@ -63,6 +64,7 @@
         var btn = $('#lgBtn'); btn.classList.add('memuat');
         self.masuk(f.username, f.password).then(function () { btn.classList.remove('memuat'); }, function (er) { btn.classList.remove('memuat'); UI.galat(er); });
       };
+      if (W.LoginGoogle) LoginGoogle.pasang($('#lgGoogle'));           // v1.3.0: tombol Masuk dengan Google (bila Client ID diisi)
       API.hangatkan('login');                                              // bangunkan GAS saat user mengetik
       setTimeout(function () { var u = $('#lgU'); if (u && matchMedia('(min-width: 900px)').matches) u.focus(); }, 50);
     },
