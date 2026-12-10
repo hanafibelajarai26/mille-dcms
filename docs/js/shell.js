@@ -145,6 +145,7 @@
       this.pasangEvent();
       this.prefetchPeran();
       this.pantauKasir();
+      if (W.InboxWA) InboxWA.pantau();                                   // v1.6.0: angka merah Inbox WA
     },
     /* v1.4.0: notifikasi menu Kasir — badge + pemberitahuan saat ada pasien baru berstatus "Menunggu Kasir" */
     pantauKasir: function () {

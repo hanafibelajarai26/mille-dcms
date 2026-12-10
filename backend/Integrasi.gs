@@ -1,12 +1,12 @@
 /* =====================================================================
- * MILLE DCMS — Integrasi.gs (v1.3.0)
+ * MILLE DCMS — Integrasi.gs (v1.3.0, + v1.6.0 webhook WA masuk)
  * ---------------------------------------------------------------------
  * Bagian server dari menu Integrasi:
  *  1. Login Google  — verifikasi ID token Google Identity Services.
  *  2. WhatsApp      — uji token Fonnte, kirim pesan tes, antrean harian otomatis.
  *  3. Telegram      — webhook bot: catatan/foto → AI → konfirmasi → simpan.
  * Semua kunci/token hanya di Script Properties (gas-rahasia-script-properties):
- *   GOOGLE_CLIENT_ID, FONNTE_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, AI_KEY_<id>.
+ *   GOOGLE_CLIENT_ID, FONNTE_TOKEN, FONNTE_WEBHOOK_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, AI_KEY_<id>.
  * Aturan data tetap di Logika.gs (aksi integrasi.*, auth.google, rm.simpan, pasien.simpan).
  * ===================================================================== */
 
@@ -19,10 +19,13 @@ function daftarAksiIntegrasi_() {
   CC.A['integrasi.tgPasang'] = { roles: O, fn: apiTgPasang_ };
   CC.A['integrasi.tgInfo'] = { roles: O, fn: apiTgInfo_ };
   CC.A['integrasi.tgUji'] = { roles: O, fn: apiTgUji_ };
+  // v1.6.0: balasan staf Inbox WA langsung dikirim lewat Fonnte (pencatatan tetap di Logika.gs)
+  var asli = CC.A['inbox.balas'];
+  if (asli && !asli._server) CC.A['inbox.balas'] = { roles: asli.roles, tulis: true, tanpaKunci: true, _server: true, _asli: asli.fn, fn: apiInboxBalas_ };
 }
 
 /* ---------------- Rahasia: hanya kunci yang diizinkan ---------------- */
-var RAHASIA_BOLEH = /^(GOOGLE_CLIENT_ID|FONNTE_TOKEN|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|TELEGRAM_BOT_NAMA|AI_KEY_AI-\d{3,}|AIU_AI-\d{3,})$/;
+var RAHASIA_BOLEH = /^(GOOGLE_CLIENT_ID|FONNTE_TOKEN|FONNTE_WEBHOOK_SECRET|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|TELEGRAM_BOT_NAMA|AI_KEY_AI-\d{3,}|AIU_AI-\d{3,})$/;
 /** Tulis/hapus langsung ke Script Properties (bukan lewat setProp_ yang menolak nama rahasia). Nilai kosong = hapus. */
 function setRahasia_(k, v) {
   if (!RAHASIA_BOLEH.test(k)) throw new Error('Kunci rahasia tidak diizinkan: ' + k);
@@ -227,4 +230,69 @@ function tgTombol_(q) {
     var e = res.error || {}, f = e.fields ? Object.keys(e.fields).map(function (k) { return k + ': ' + e.fields[k]; }).join('; ') : '';
     jawab('Gagal'); ubah(h_(lama) + '\n\n❌ <b>Gagal:</b> ' + h_(e.message || 'Kesalahan') + (f ? '\n' + h_(f) : '') + (e.code === 'DUPLIKAT' ? '\nPasien mungkin sudah terdaftar. Cek di aplikasi.' : ''));
   }
+}
+
+/* ======================================================================
+ * 4. v1.6.0 — WHATSAPP MASUK (webhook Fonnte) + ASISTEN AI
+ *    Alamat webhook: <URL Web App /exec>?wa=<FONNTE_WEBHOOK_SECRET>
+ *    Fonnte tidak bisa mengirim header khusus, jadi rahasia diletakkan di URL
+ *    (sama seperti webhook Telegram). Tanpa rahasia yang cocok → diabaikan.
+ *    Aturan data ada di Logika.gs (CC.waMasuk / CC.waAiTerapkan / inbox.*).
+ * ==================================================================== */
+function waWebhook_(e) {
+  var keluar = ContentService.createTextOutput(JSON.stringify({ status: true })).setMimeType(ContentService.MimeType.JSON);
+  try {
+    var rahasia = prop_('FONNTE_WEBHOOK_SECRET');
+    if (!rahasia || !samaAman_(String(e.parameter.wa), rahasia)) return keluar;
+    var d = {};
+    try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (x) { d = {}; }
+    Object.keys(e.parameter || {}).forEach(function (k) { if (k !== 'wa' && d[k] === undefined) d[k] = e.parameter[k]; });   // Fonnte bisa juga mengirim form
+    var pengirim = String(d.sender || ''), teks = String(d.message || d.text || '').trim();
+    if (!pengirim || /@g\.us$/.test(pengirim) || (d.member && String(d.member) !== pengirim) || /status@broadcast/.test(pengirim)) return keluar;   // abaikan grup & status
+    if (d.device && String(d.device) === pengirim) return keluar;
+    if (!teks && (d.url || d.filename)) teks = '[Lampiran' + (d.filename ? ': ' + d.filename : '') + ']';
+    if (!teks) return keluar;
+    var c = CacheService.getScriptCache(), kunciUlang = 'wain_' + hashPendek_(String(d.inboxid || '') + '|' + pengirim + '|' + teks + '|' + String(d.timestamp || ''));
+    if (c.get(kunciUlang)) return keluar;                                  // Fonnte mengirim ulang → jangan diproses dua kali
+    c.put(kunciUlang, '1', 21600);
+    pasangEnv_();
+    var r = kunci_(function () { return CC.waMasuk({ nomor: pengirim, nama: d.name || d.pushname || '', pesan: teks }); });
+    if (r.aksi === 'abaikan') return keluar;
+    if (r.aksi === 'diam') { waNotifStaf_(r, teks); return keluar; }
+    var hasil = null;
+    if (r.aksi === 'ai') { try { hasil = aiBalasWA_(r.nomor); } catch (x) { console.error('AI WA: ' + x.message); } }
+    var out = kunci_(function () { return CC.waAiTerapkan(r.nomor, hasil, r); });
+    if (out.kirim && out.pesan_id) {
+      var s = { code: 0, j: {} };
+      try { s = fonnte_('send', { target: r.nomor, message: out.teks, countryCode: '62' }); } catch (x) { s.j = { reason: x.message }; }
+      var ok = s.code === 200 && !!s.j.status;
+      kunci_(function () { CC.waTandaiKirim(out.pesan_id, ok, ok ? '' : (s.j.reason || s.j.detail || ('HTTP ' + s.code))); });
+    }
+    if (!hasil) waNotifStaf_(r, teks);
+  } catch (err) { console.error('Webhook WA: ' + (err.stack || err)); }
+  return keluar;
+}
+/** Beri tahu staf (Telegram, bila bot tersambung) — maks. 1x per nomor per 30 menit. */
+function waNotifStaf_(r, teks) {
+  try {
+    if (!prop_('TELEGRAM_BOT_TOKEN') || !prop_('TELEGRAM_WEBHOOK_SECRET')) return;
+    var c = CacheService.getScriptCache(), k = 'watg_' + r.nomor; if (c.get(k)) return; c.put(k, '1', 1800);
+    var s = {}; DB.all('Pengaturan').forEach(function (x) { s[x.id] = x.nilai; });
+    var chat = []; try { chat = JSON.parse(s.tg_chat || '[]'); } catch (e) { }
+    chat.forEach(function (x) {
+      var a = DB.get('Pengguna', x.pengguna_id);
+      if (!a || ['owner', 'admin'].indexOf(a.peran) < 0 || (a.aktif !== '' && a.aktif !== undefined && !CC.util.ya(a.aktif))) return;
+      tgKirim_(x.chat_id, '💬 <b>WA masuk</b> dari ' + h_(r.nama || r.nomor) + ' (' + h_(r.nomor) + ')\n' + h_(String(teks).slice(0, 300)) + '\n\n<i>' + h_(r.alasan || '') + ' · balas lewat menu Inbox WA di aplikasi.</i>');
+    });
+  } catch (e) { console.error('Notif staf WA: ' + e); }
+}
+/** Balasan staf dari Inbox WA: catat (di dalam kunci) lalu kirim Fonnte di LUAR kunci. */
+function apiInboxBalas_(ctx, d) {
+  var r = kunci_(function () { return CC.A['inbox.balas']._asli(ctx, d); });
+  var m = DB.get('Percakapan_WA', r.id), s = { code: 0, j: {} };
+  try { s = fonnte_('send', { target: r.nomor, message: String(m ? m.pesan : d.pesan), countryCode: '62' }); } catch (x) { s.j = { reason: x.message }; }
+  var ok = s.code === 200 && !!s.j.status, ket = ok ? '' : (s.j.reason || s.j.detail || ('HTTP ' + s.code));
+  kunci_(function () { CC.waTandaiKirim(r.id, ok, ket); });
+  r.terkirim = ok; if (!ok) r.galat = 'Pesan tercatat, tetapi Fonnte gagal mengirim: ' + ket;
+  return r;
 }

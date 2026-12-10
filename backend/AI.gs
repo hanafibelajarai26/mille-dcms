@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — AI.gs (v1.5.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI
+ * MILLE DCMS — AI.gs (v1.6.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI + asisten WA
  * ---------------------------------------------------------------------
  * Pola skill setup-ai-api, disesuaikan dengan mesin DB aplikasi ini
  * (tabel Pengaturan_AI berkunci kolom `id`, tulis lewat kunci_/CC.handle).
@@ -433,6 +433,16 @@ function apiAiTanya_(ctx, d) {
   var jawab = String(h.teks || '').trim();
   if (!jawab) throw galat_('AI_GAGAL', 'AI tidak memberi jawaban. Coba ulangi pertanyaannya.');
   return { jawab: aiPotong_(jawab, 8000), penyedia: h.penyedia, model: h.model, ms: h.ms };
+}
+
+/* ======================= v1.6.0: ASISTEN AI WHATSAPP (di luar jam shift) ======================= */
+/** Prompt dibangun CC.waAiPrompt (Logika.gs) dari data publik klinik + percakapan nomor ini saja.
+ *  Hasil = JSON { balas, niat, reservasi } — diterapkan CC.waAiTerapkan (hanya tab WA). Gagal → null. */
+function aiBalasWA_(nomor) {
+  var h = aiJalankan_(CC.waAiPrompt(nomor), { json: true, maxToken: 700 });
+  var d = h.data || {};
+  if (!d || typeof d.balas !== 'string' || !d.balas.trim()) throw new Error('Jawaban AI kosong.');
+  return { balas: aiPotong_(d.balas.trim(), 1000), niat: aiTeks_(d.niat, 20), reservasi: d.reservasi && typeof d.reservasi === 'object' ? d.reservasi : {} };
 }
 
 /** Daftarkan aksi ai.* ke registry CC.A (dipanggil dari daftarAksiIntegrasi_). */

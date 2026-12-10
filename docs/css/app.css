@@ -418,19 +418,43 @@ input[type=search]:-webkit-autofill, input[data-cari]:-webkit-autofill, #acP:-we
 /* v1.5.0: kartu antrean Selesai terkunci */
 .kartu-ant.terkunci { cursor: default; }
 /* v1.5.0: Tanya AI */
-.ty-wrap { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-height: calc(100vh - 230px); }
+.ty-wrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 12px; min-height: calc(100vh - 230px); min-height: calc(100dvh - 230px); min-width: 0; }   /* v1.6.0: kolom minmax(0,1fr) agar tidak melebar di HP */
 .ty-log { display: flex; flex-direction: column; gap: 12px; }
-.ty-msg { max-width: min(760px, 92%); padding: 12px 14px; border-radius: 18px; line-height: 1.6; font-size: 14.5px; word-wrap: break-word; }
+.ty-msg { max-width: min(760px, 92%); padding: 12px 14px; border-radius: 18px; line-height: 1.6; font-size: 14.5px; word-wrap: break-word; overflow-wrap: anywhere; min-width: 0; }
 .ty-msg.u { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
 .ty-msg.a { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
 .ty-msg.a p { margin: 0 0 8px; } .ty-msg.a p:last-child { margin: 0; } .ty-msg.a ul, .ty-msg.a ol { margin: 4px 0 8px; padding-left: 20px; }
 .ty-msg.a code { font-family: "Source Code Pro", monospace; font-size: 12.5px; background: var(--subtle); padding: 1px 6px; border-radius: 6px; }
 .ty-meta { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ty-form { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end; padding: 10px; border-radius: 20px; background: var(--surface); border: 1.5px solid var(--border); box-shadow: var(--shadow-up); }
-.ty-form textarea { flex: 1; border: 0; background: transparent; resize: none; max-height: 160px; min-height: 44px; font: inherit; color: var(--text); padding: 10px 6px; outline: none; }
-.ty-saran { display: flex; flex-wrap: wrap; gap: 8px; }
+.ty-form textarea { flex: 1; border: 0; background: transparent; resize: none; max-height: 160px; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); padding: 10px 6px; outline: none; min-width: 0; }   /* v1.6.0: 16px mencegah zoom otomatis iPhone saat mengetik */
+.ty-saran { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.ty-saran .chip { border-radius: 18px; white-space: normal; text-align: left; max-width: 100%; padding-top: 7px; padding-bottom: 7px; line-height: 1.35; }   /* v1.6.0: saran panjang turun baris, tidak meluber */
+.ty-msg.a pre { white-space: pre-wrap; overflow-x: auto; max-width: 100%; }
 @media (max-width: 899px) { .ty-form { bottom: calc(var(--nav-h) + var(--safe-b) + 8px); } }
 /* v1.5.0: pilihan shift di jadwal praktik dokter & Profil Klinik */
 .jam-praktik { flex-wrap: wrap; } .jam-praktik select.in { flex: 1 1 170px; min-height: 40px; }
 .jam-praktik .jam-lain { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; }
 .praktik.shift-baris { grid-template-columns: 64px minmax(0, 1fr); }
+
+/* ---------- v1.6.0 Inbox WA ---------- */
+.ib-list { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+.ib-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--border); min-width: 0; }
+.ib-item:last-child { border-bottom: 0; } .ib-item:hover { background: var(--subtle); } .ib-item.baru b { color: var(--title); }
+.jml-ib { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--expense); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ib-resv { display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .ib-resv span { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; }
+.ib-pasien { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--r-md); background: var(--surface); cursor: pointer; color: inherit; font: inherit; }
+.ib-pasien:hover { border-color: var(--primary); }
+.ib-chat { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ib-head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.ib-head .ib { flex: none; display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 50%; color: inherit; }
+.ib-log { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 4px; }
+.ib-msg { max-width: min(640px, 88%); display: flex; flex-direction: column; gap: 4px; }
+.ib-msg.masuk { align-self: flex-start; } .ib-msg.keluar { align-self: flex-end; align-items: flex-end; }
+.ib-teks { padding: 10px 12px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.5; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+.ib-msg.keluar .ib-teks { background: #DCF3E4; color: #1D3B2A; border-color: transparent; border-bottom-left-radius: 16px; border-bottom-right-radius: 6px; }
+.ib-msg.keluar.ai .ib-teks { background: var(--b-prog); color: var(--b-prog-t); }
+[data-tema="gelap"] .ib-msg.keluar .ib-teks { background: #1f3a2b; color: #d7efe0; }
+.ib-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+.ib-meta .badge { padding: 1px 8px; font-size: 10px; }
+.ib-form textarea { font-size: 16px; }

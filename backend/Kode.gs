@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.3.0';
+var APP_VERSION = '1.6.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */
@@ -22,6 +22,7 @@ function flushProp_() { if (Object.keys(_PROP_UBAH).length) { PROPS.setPropertie
 /* ---------------- Pintu masuk ---------------- */
 function doPost(e) {
   if (e && e.parameter && e.parameter.tg) return telegramWebhook_(e);   // v1.3.0: bot Telegram (Integrasi.gs)
+  if (e && e.parameter && e.parameter.wa) return waWebhook_(e);         // v1.6.0: WA masuk dari Fonnte (Integrasi.gs)
   var t0 = Date.now(), req;
   try { req = JSON.parse(e.postData.contents); }
   catch (x) { return json_({ ok: false, error: { code: 'VALIDATION', message: 'Format permintaan tidak valid.' } }); }
@@ -314,7 +315,7 @@ function hangatkan_(lingkup) {
   c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   pasangEnv_();
   ['Pengguna', 'Pengaturan', 'Dokter', 'Pegawai', 'Pasien', 'Jadwal', 'Rekam_Medis', 'Master_Kategori', 'Master_Tindakan', 'Master_Paket_Ortho', 'Master_Lain', 'Preferensi_Pengguna',
-   'Tagihan', 'Pembayaran', 'Rencana_Perawatan', 'Cicilan', 'Inventaris', 'Mutasi_Stok', 'Pengeluaran', 'Log_WA', 'Template_WA']
+   'Tagihan', 'Pembayaran', 'Rencana_Perawatan', 'Cicilan', 'Inventaris', 'Mutasi_Stok', 'Pengeluaran', 'Log_WA', 'Template_WA', 'Kontak_WA', 'Percakapan_WA', 'Reservasi_WA']
     .forEach(function (t) { try { muatTabel_(t); } catch (e) { } });
   return 'ok';
 }

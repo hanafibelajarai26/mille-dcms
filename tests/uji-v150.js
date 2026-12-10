@@ -54,7 +54,7 @@ cek('dalam status yang sama urut jam', ant[0].jam < ant[1].jam && ant[ant.length
 const ctxL = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../shared/logika.js', 'utf8') + ';this.CC=CC;', ctxL);
 const u2 = ctxL.CC.urutkanAntrean([{ status: 'Selesai', jam: '08:00' }, { status: 'Menunggu Kasir', jam: '09:00' }, { status: 'Terjadwal', jam: '13:00' }, { status: 'Sedang Tindakan', jam: '07:00' }]).map(j => j.status);
 cek('urutkanAntrean (dipakai List Jadwal): Terjadwal → … → Selesai', u2.join() === 'Terjadwal,Sedang Tindakan,Menunggu Kasir,Selesai', u2);
-cek('versi logika 1.5.0', ctxL.CC.VERSI === '1.5.0');
+cek('versi logika 1.5.0 atau lebih baru', /^1\.([5-9]|\d{2})\./.test(ctxL.CC.VERSI));                                   // v1.6.0: disesuaikan (versi naik)
 
 console.log('\n# 3. Tanya AI');
 for (const [tk, nm] of [[T, 'owner'], [TA, 'admin'], [TD, 'dokter'], [TP, 'perawat']]) cek('menu Tanya AI ada untuk ' + nm, S.post('auth.boot', {}, tk).data.menu.some(m => m.id === 'tanya'));

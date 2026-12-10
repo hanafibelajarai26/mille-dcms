@@ -1,4 +1,4 @@
-# Mille Dental Care Management System (MDCMS) v1.5.0
+# Mille Dental Care Management System (MDCMS) v1.6.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
@@ -6,6 +6,7 @@ inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v1.6.0: WhatsApp masuk lewat webhook Fonnte, asisten AI di luar jam shift, menu **Inbox WA**, dan perbaikan Tanya AI di HP.
 
 ```
 Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps Script (REST JSON)  ──▶  Google Sheets + Drive
@@ -19,7 +20,7 @@ Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps 
 | `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
 | `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
 | `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
-| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji) |
+| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji; `uji-v160.js`, 75 uji) |
 
 ## Pemasangan
 
@@ -149,3 +150,25 @@ lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang fo
 
 Upgrade dari v1.4.0: tempel ulang 6 berkas backend (berubah: `Logika.gs`, `AI.gs`), Deploy → Manage deployments → Edit → **New version**.
 Tidak ada kolom/tab baru (`sinkronSkema` tidak wajib). Unggah ulang folder `docs/` (berkas baru `docs/js/tanya.js`), pertahankan `docs/js/config.js` lama.
+
+## Pembaruan v1.6.0 (WA masuk + asisten AI, Tanya AI di HP)
+
+1. **Webhook pesan masuk Fonnte**: `doPost` dengan `?wa=<rahasia>` → `waWebhook_` (`Integrasi.gs`). Rahasia 40 karakter dibuat Owner di
+   Integrasi → WhatsApp (*Buat alamat webhook*) dan disimpan di Script Properties `FONNTE_WEBHOOK_SECRET` (bukan di kode/Sheets).
+   Tanpa rahasia yang cocok kiriman diabaikan. Pesan grup/status diabaikan; kiriman ulang Fonnte (inboxid sama) tidak dicatat dua kali.
+2. **Pemilah jam shift** (`CC.statusShift`): di dalam Shift 1/Shift 2 pada hari kerja staf (`Pengaturan.wa_ai_hari`, bawaan Sen–Sab),
+   pesan hanya dicatat + diteruskan ke staf (angka merah menu Inbox WA, Telegram Owner/Admin bila bot tersambung). Di luar itu asisten AI membalas.
+3. **Asisten AI WA** (`aiBalasWA_` di `AI.gs`, prompt `CC.waAiPrompt`): hanya data publik klinik (profil, jam, shift, tarif, jadwal praktik dokter)
+   + percakapan nomor itu. Reservasi: nama, No. HP/RM, tanggal (≥ hari ini), keluhan → tab `Reservasi_WA` status **Menunggu konfirmasi staf**;
+   balasan konfirmasinya disusun server (AI tidak bisa menjanjikan jam/dokter). AI **tidak punya jalur tulis** ke Pasien, Rekam_Medis, Tagihan, Jadwal.
+   Batas 15 balasan AI/jam/nomor; AI gagal → satu balasan sopan "akan dibalas staf" per 6 jam + tanda *Perlu staf*.
+4. **Menu Inbox WA** (Owner/Admin, `docs/js/inbox.js`): daftar percakapan, chat per nomor, balas (langsung lewat Fonnte), **Ambil alih** /
+   **Kembalikan ke AI**, daftar reservasi → *Konfirmasi & buat jadwal* (pilih/daftarkan pasien → form Jadwal biasa → reservasi tertaut ke jadwal).
+   Mode Demo punya tombol *Simulasi pesan*.
+5. **Tanya AI di HP**: halaman tidak lagi melebar (saran panjang turun baris, kolom grid `minmax(0,1fr)`), kolom ketik 16 px (tidak memicu zoom iPhone).
+
+Tab baru: `Kontak_WA`, `Percakapan_WA`, `Reservasi_WA`. Pengaturan baru: `wa_ai_aktif`, `wa_ai_hari`.
+
+Upgrade dari v1.5.0: tempel ulang 6 berkas backend (berubah: `Kode.gs`, `Logika.gs`, `AI.gs`, `Integrasi.gs`), **jalankan `sinkronSkema`** (membuat 3 tab baru),
+Deploy → Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` (berkas baru `docs/js/inbox.js`), pertahankan `docs/js/config.js` lama.
+Lalu Integrasi → WhatsApp → *Buat alamat webhook* → tempel di md.fonnte.com → Device → Edit → kolom **Webhook** → Save → centang asisten AI → Simpan.

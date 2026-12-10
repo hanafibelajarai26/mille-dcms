@@ -565,7 +565,7 @@
         });
       }
     },
-    jadwal: function (j) {
+    jadwal: function (j, setelah) {                                    // v1.6.0: setelah(r, f) opsional (dipakai Inbox WA)
       j = j || {}; var baru = !j.id, m = master();
       var jenisL = (m.lain.jenis_kunjungan || ['Konsultasi', 'Kontrol', 'Tindakan']);
       UI.sheet({
@@ -581,6 +581,7 @@
           var f = M.ambilForm(api.body); f.id = j.id || '';
           UI.kirim(btn, api.body, function () { return T('jadwal.simpan', { data: f }, { sesudah: [['jadwal.list', { tgl: f.tanggal }]] }); }).then(function (r) {
             api.tutup(); UI.toast(baru ? 'Jadwal dibuat. No. antrean ' + r.no_antrean : 'Jadwal diperbarui.');
+            if (setelah) { setelah(r, f); return; }
             var h = stJadwal(); h.tgl = f.tanggal; if (Router.saatIni.id === 'jadwal') Router.muatUlang(); else Router.ke('#/jadwal');
           }).catch(function () { });
         } }],

@@ -133,6 +133,7 @@
       '<li><span>Tekan <b>Connect</b> lalu scan QR dari WhatsApp di HP klinik (Perangkat tertaut).</span></li><li><span>Tekan <b>Token</b> pada perangkat itu, salin, tempel di bawah, Simpan.</span></li></ol>' +
       inputRahasia('FONNTE_TOKEN', w.token_ada, w.token_samar, 'Tempel token perangkat Fonnte') +
       (w.token_ada ? '<div class="ig-baris"><input class="in" id="igNoTes" inputmode="tel" placeholder="No. WA untuk pesan tes (opsional), mis. 0812…"><button class="btn ghost kecil" id="igUjiWA">' + ik('send', 'k') + 'Uji koneksi</button></div><div id="igHasilWA" class="muted kecil"></div>' : '') + '</section>' +
+      kartuWaAi(w.ai, d) +                                                            // v1.6.0
       '<form class="kartu tumpuk" id="igNotif" onsubmit="return false"><div class="kartu-head"><h2>' + ik('bell') + ' Notifikasi yang dikirim</h2></div><div class="ig-notif">' +
       Object.keys(KET_NOTIF).map(function (k) { var lbl = (w.template.filter(function (t) { return t.jenis === k; })[0] || {}).label || k; return '<label><input type="checkbox" name="a_' + k + '"' + (n.aktif[k] ? ' checked' : '') + '><span><b>' + esc(lbl) + '</b><span class="muted kecil" style="display:block">' + esc(KET_NOTIF[k]) + '</span></span></label>'; }).join('') + '</div>' +
       '<div class="form-grid dua"><div class="field" data-f="hari_jadwal"><label>Pengingat jadwal dikirim</label>' + pilihan('hari_jadwal', 1, 3, n.hari_jadwal, function (i) { return i === 1 ? 'H-1 (sehari sebelum)' : 'H-' + i + ' (' + i + ' hari sebelum)'; }) + '<div class="bantu">Sesuaikan kata "besok" di template bila memilih H-2/H-3.</div></div>' +
@@ -143,6 +144,18 @@
       '<section class="kartu tumpuk"><div class="kartu-head"><h2>' + ik('file-text') + ' Template pesan</h2><a class="btn ghost kecil" href="#/wa">' + ik('external-link', 'k') + 'Buka antrean & riwayat</a></div>' +
       '<div class="banner biru">' + ik('info') + '<span>Variabel: ' + w.variabel.map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join(' ') + '</span></div>' +
       w.template.map(function (t) { return '<div class="field"><label>' + esc(t.label) + '</label><textarea class="in" rows="3" data-tpl="' + esc(t.id) + '" data-belum="' + (t.belum ? 1 : '') + '">' + esc(t.isi) + '</textarea><div class="baris" style="justify-content:flex-end;margin-top:6px"><button class="btn ghost kecil" data-simpan-tpl="' + esc(t.id) + '">' + ik('check', 'k') + 'Simpan template</button></div></div>'; }).join('') + '</section></div>';
+    /* v1.6.0: webhook WA masuk + asisten AI */
+    ctx.on('click', '#igWaWebhook', function (e, b) {
+      var lanjut = w.ai.webhook_rahasia ? UI.konfirmasi({ judul: 'Buat alamat webhook baru?', pesan: 'Alamat lama langsung tidak berlaku. Tempel alamat baru di dashboard Fonnte setelah ini.', ok: 'Buat baru' }) : Promise.resolve(true);
+      lanjut.then(function (y) { if (y) UI.kirim(b, null, function () { return T('integrasi.waAi', { webhookBaru: true }); }).then(function () { UI.toast('Alamat webhook dibuat. Salin lalu tempel di dashboard Fonnte.'); Router.muatUlang(); }).catch(function () { }); });
+    });
+    ctx.on('click', '#igWaAiSimpan', function (e, b) {
+      var f = $('#igWaAi', el), hari = [];
+      for (var i = 0; i < 7; i++) { var c = f.querySelector('[name="hari_' + i + '"]'); if (c && c.checked) hari.push(i); }
+      UI.kirim(b, f, function () { return T('integrasi.waAi', { aktif: f.querySelector('[name="wa_ai_aktif"]').checked, hari: hari }); }).then(function (r) {
+        UI.toast(r.aktif ? 'Asisten AI WhatsApp aktif di luar jam shift.' : 'Asisten AI WhatsApp dimatikan. Semua pesan diteruskan ke staf.'); Router.muatUlang();
+      }).catch(function () { });
+    });
     ctx.on('click', '[data-mode]', function (e, b) {
       var m = b.getAttribute('data-mode'); if (m === w.mode) return;
       T('integrasi.waNotif', { mode: m }).then(function (r) { UI.toast(r.peringatan || ('Mode WhatsApp: ' + (m === 'otomatis' ? 'otomatis' : 'semi-otomatis') + '.'), r.peringatan ? 'info' : 'ok'); Router.muatUlang(); }).catch(UI.galat);
@@ -164,6 +177,31 @@
       UI.kirim(b, null, function () { return (t.getAttribute('data-belum') ? T('integrasi.waNotif', {}) : Promise.resolve()).then(function () { return T('wa.template', { id: id, isi: t.value }); }); })
         .then(function () { t.removeAttribute('data-belum'); UI.toast('Template tersimpan.'); }).catch(function () { });
     });
+  }
+
+  /* v1.6.0: kartu "Pesan masuk & Asisten AI" di tab WhatsApp */
+  function kartuWaAi(a, d) {
+    a = a || {}; var url = a.webhook_rahasia && CFG.GAS_API_URL ? String(CFG.GAS_API_URL).trim() + '?wa=' + a.webhook_rahasia : '';
+    var sh = a.shift || {}, NH = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    var siap = a.aktif && !!a.webhook_rahasia && a.siap;
+    return '<form class="kartu tumpuk" id="igWaAi" onsubmit="return false"><div class="kartu-head"><h2>' + ik('bot') + ' Pesan masuk & Asisten AI</h2>' + chip(siap, 'Aktif', a.aktif ? 'Belum lengkap' : 'Nonaktif') + '</div>' +
+      '<div class="muted kecil">Pesan pasien ke nomor WhatsApp klinik masuk ke menu <a href="#/inbox"><b>Inbox WA</b></a>. Di dalam jam Shift 1 / Shift 2 pesan hanya diteruskan ke staf. Di luar jam itu asisten AI menjawab pertanyaan umum (jam buka, alamat, biaya) dan mencatat reservasi sebagai <b>Menunggu konfirmasi staf</b>. AI tidak bisa mengubah rekam medis, tagihan, jadwal, atau data pasien.</div>' +
+      (!d.ai.aktif ? '<div class="banner kuning">' + ik('triangle-alert') + '<span>Belum ada penyedia AI aktif. Aktifkan di tab <a href="#" data-ke="ai">AI</a>. Tanpa AI, pasien hanya menerima balasan "akan dibalas staf".</span></div>' : '') +
+      (!a.token_ada && !d.demo ? '<div class="banner kuning">' + ik('triangle-alert') + '<span>Simpan token Fonnte di atas dulu supaya balasan bisa dikirim.</span></div>' : '') +
+      '<div class="lbl">1. Alamat webhook</div>' +
+      (a.webhook_rahasia ? (url ? '<div class="ig-baris"><input class="in mono" readonly value="' + esc(url) + '" aria-label="Alamat webhook"><button type="button" class="btn ghost kecil" data-salin="' + esc(url) + '">' + ik('copy', 'k') + 'Salin</button></div>'
+          : '<div class="banner kuning">' + ik('info') + '<span>' + (d.demo ? 'Mode Demo: alamat webhook baru bisa dipakai setelah backend Apps Script dipasang dan GAS_API_URL diisi di config.js.' : 'Isi GAS_API_URL di config.js agar alamat lengkap tampil di sini.') + '</span></div>')
+        : '<div class="muted kecil">Belum dibuat.</div>') +
+      '<div class="baris"><button type="button" class="btn ' + (a.webhook_rahasia ? 'ghost ' : '') + 'kecil" id="igWaWebhook">' + ik('link-2', 'k') + (a.webhook_rahasia ? 'Buat alamat baru' : 'Buat alamat webhook') + '</button></div>' +
+      '<ol class="ig-langkah"><li><span>Buka <a href="https://md.fonnte.com" target="_blank" rel="noopener">md.fonnte.com</a> → menu <b>Device</b> → tombol <b>Edit</b> pada perangkat klinik.</span></li>' +
+      '<li><span>Tempel alamat di atas ke kolom <b>Webhook</b>, lalu <b>Save</b>. Bila ada pilihan <b>Autoread</b>, nyalakan.</span></li>' +
+      '<li><span>Kirim pesan tes dari HP lain ke nomor klinik, lalu cek menu <b>Inbox WA</b>. Catatan: fitur autoreply bawaan Fonnte tidak berjalan selama webhook dipakai.</span></li></ol>' +
+      '<div class="lbl">2. Asisten AI</div>' +
+      '<label class="cek"><input type="checkbox" name="wa_ai_aktif"' + (a.aktif ? ' checked' : '') + '> Asisten AI membalas pesan di luar jam shift</label>' +
+      '<div class="field"><label>Hari kerja staf (jam shift berlaku di hari ini)</label><div class="baris wrap">' + NH.map(function (n, i) { return '<label class="chip" style="cursor:pointer"><input type="checkbox" name="hari_' + i + '"' + ((a.hari || []).indexOf(i) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '</div>' +
+      '<div class="bantu">Jam shift: Shift 1 ' + esc(sh.shift_1 || '-') + ', Shift 2 ' + esc(sh.shift_2 || '-') + ' (ubah di Profil Klinik). Di hari yang tidak dicentang, AI membalas sepanjang hari.</div></div>' +
+      '<div class="banner biru">' + ik('clock') + '<span>Sekarang ' + esc((sh.hari || '') + ' ' + (sh.jam || '')) + ' WIB: ' + (sh.dalam ? '<b>' + esc(sh.shift) + '</b>, pesan diteruskan ke staf.' : '<b>di luar jam shift</b>' + (a.aktif ? ', AI membalas.' : '.')) + '</span></div>' +
+      '<div class="baris" style="justify-content:flex-end"><a class="btn ghost kecil" href="#/inbox">' + ik('smartphone', 'k') + 'Buka Inbox WA</a><button class="btn" id="igWaAiSimpan">' + ik('check') + 'Simpan</button></div></form>';
   }
 
   /* ---------- 3a. AI ---------- */
