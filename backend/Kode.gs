@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.8.0';
+var APP_VERSION = '1.9.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */

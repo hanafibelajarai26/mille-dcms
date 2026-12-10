@@ -254,7 +254,7 @@ cek('AI gagal → pesan galat yang jelas', kirimTG(n).length === 1 && /⚠️/.t
 
 console.log('\n# 10. Versi & keamanan kode');
 const ctxL = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../shared/logika.js', 'utf8') + ';this.CC=CC;', ctxL);
-cek('versi logika 1.8.0', ctxL.CC.VERSI === '1.8.0');
+cek('versi logika ≥ 1.8.0', /^1\.(8|9|\d\d)\./.test(ctxL.CC.VERSI));
 cek('menu Bendahara hanya owner & bendahara', JSON.stringify(ctxL.CC.MENU.find(m => m.id === 'bendahara').roles) === JSON.stringify(['owner', 'bendahara']));
 const fs = require('fs'), path = require('path');
 const kodeSemua = ['backend/Integrasi.gs', 'backend/Logika.gs', 'docs/js/bendahara.js', 'docs/js/integrasi.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');

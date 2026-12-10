@@ -1,4 +1,4 @@
-# Mille Dental Care Management System (MDCMS) v1.8.0
+# Mille Dental Care Management System (MDCMS) v1.9.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
@@ -6,6 +6,8 @@ inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v1.9.0: AI WA/Telegram menjawab sesuai konteks pesan terbaru (template reservasi tidak diulang), pemasukan lain di Bendahara,
+Laporan hanya tampilan dengan laba sama seperti Bendahara, tombol Ambil alih lebih menonjol.
 v1.8.0: gaya bahasa & instruksi tambahan AI, Tanya AI lewat Telegram untuk tim, AI menjawab WA bila staf diam 5 menit (Campuran),
 peran & menu **Bendahara** (pendapatan, pengeluaran, gaji staf, jasa dokter).
 v1.7.0: pilihan mode balasan WhatsApp (notifikasi saja / AI selalu / campuran) dan mode bot Telegram (perintah saja / chat AI / campuran);
@@ -154,6 +156,24 @@ lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang fo
 
 Upgrade dari v1.4.0: tempel ulang 6 berkas backend (berubah: `Logika.gs`, `AI.gs`), Deploy → Manage deployments → Edit → **New version**.
 Tidak ada kolom/tab baru (`sinkronSkema` tidak wajib). Unggah ulang folder `docs/` (berkas baru `docs/js/tanya.js`), pertahankan `docs/js/config.js` lama.
+
+## Pembaruan v1.9.0 (AI sesuai konteks, pemasukan lain, Laporan tanpa tumpang tindih)
+
+1. **AI WhatsApp & Telegram sesuai konteks.** Prompt kini memisahkan *PESAN TERBARU PASIEN* dari riwayat, memuat reservasi yang
+   sudah tercatat beserta statusnya, dan melarang mengulang kalimat. Template konfirmasi reservasi hanya dikirim bila reservasinya
+   **baru atau berubah**; data yang sama persis dengan reservasi terakhir nomor itu dianggap salinan dari riwayat dan diabaikan
+   (penyebab bug v1.8.0: setiap pesan dibalas template "Permintaan reservasi sudah kami catat").
+2. **Pemasukan lain** (Bendahara → tab *Pemasukan lain*, tab baru `Pemasukan_Lain`): kategori bebas, ubah, hapus. Ikut dihitung
+   di ringkasan & laba Bendahara dan di Laporan.
+3. **Tanpa tumpang tindih:** pengeluaran dan pemasukan lain **hanya dicatat di Bendahara**. Laporan menjadi tampilan saja
+   (tombol *Catat Pengeluaran* & ubah/hapus dihapus; tombol *Catat di Bendahara*), tab baru *Pemasukan lain*, dan **laba bersih**
+   = pasien + lain − pengeluaran − gaji staf − jasa dokter (sama dengan Bendahara; gaji & jasa per bulan yang tercakup periode).
+   Unggah nota pengeluaran pindah ke formulir Bendahara; mengubah pengeluaran tanpa nota baru tidak lagi menghapus nota lama.
+   Aksi server lama `keu.pengeluaran` dibiarkan untuk kompatibilitas, tapi tidak dipakai tampilan.
+4. **Inbox WA:** tombol *Ambil alih* berwarna oranye & lebih besar di kepala chat, plus tombol kedua di banner AI.
+
+**Upgrade dari v1.8.0:** tempel ulang 6 berkas backend → jalankan **`sinkronSkema`** sekali (membuat tab `Pemasukan_Lain`) →
+Deploy → Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` (pertahankan `docs/js/config.js`).
 
 ## Pembaruan v1.8.0 (gaya bahasa AI, Tanya AI di Telegram, tunggu staf 5 menit, modul Bendahara)
 

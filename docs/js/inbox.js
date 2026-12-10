@@ -158,8 +158,8 @@
         '<div class="ib-chat">' +
         '<div class="ib-head"><a class="ib" href="#/inbox" aria-label="Kembali">' + ik('chevron-left') + '</a>' + M.avatar('', namaKontak(k)) +
         '<div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(namaKontak(k)) + '</b><span class="muted kecil">' + (isTg(k.nomor) ? ik('send', 'k') + ' ' : '') + esc(labelNomor(k.nomor)) + (k.pasien ? ' · <a href="#/pasien/' + esc(k.pasien.id) + '">' + esc(k.pasien.no_rm) + '</a>' : '') + '</span></div>' +
-        '<button class="btn ' + (staf ? 'ghost' : '') + ' kecil" id="ibMode">' + ik(staf ? 'bot' : 'users', 'k') + (staf ? 'Kembalikan ke AI' : 'Ambil alih') + '</button></div>' +
-        '<div class="banner ' + (staf ? 'biru' : 'hijau') + '">' + ik(staf ? 'users' : 'bot') + '<span>' + (staf ? 'Diambil alih ' + esc(k.diambil_oleh || 'staf') + ': AI tidak membalas ' + (isTg(k.nomor) ? 'chat' : 'nomor') + ' ini sampai dikembalikan.' : 'AI boleh membalas ' + (isTg(k.nomor) ? 'chat Telegram' : 'nomor') + ' ini sesuai mode di Integrasi. Membalas dari sini otomatis mengambil alih.') + '</span></div>' +
+        '<button class="btn ' + (staf ? 'ghost kecil' : 'ib-ambil') + '" id="ibMode">' + ik(staf ? 'bot' : 'users', 'k') + (staf ? 'Kembalikan ke AI' : 'Ambil alih') + '</button></div>' +   // v1.9.0: Ambil alih lebih menonjol
+        '<div class="banner ' + (staf ? 'biru' : 'hijau') + '">' + ik(staf ? 'users' : 'bot') + '<span>' + (staf ? 'Diambil alih ' + esc(k.diambil_oleh || 'staf') + ': AI tidak membalas ' + (isTg(k.nomor) ? 'chat' : 'nomor') + ' ini sampai dikembalikan.' : 'AI boleh membalas ' + (isTg(k.nomor) ? 'chat Telegram' : 'nomor') + ' ini sesuai mode di Integrasi. Membalas dari sini otomatis mengambil alih.') + '</span>' + (staf ? '' : '<button class="btn ib-ambil kecil" data-ambil>' + ik('users', 'k') + 'Ambil alih percakapan</button>') + '</div>' +
         (k.perlu_staf ? '<div class="banner merah">' + ik('triangle-alert') + '<span>Pasien ini perlu dibalas staf (minta staf, pertanyaan di luar kemampuan AI, atau AI gagal).</span></div>' : '') +
         (menunggu.length ? '<div class="tumpuk s">' + menunggu.map(function (r) { return kartuResv(r, true); }).join('') + '</div>' : '') +
         (k.draf ? '<div class="banner kuning">' + ik('calendar-clock') + '<span>AI sedang mengumpulkan data reservasi: ' + esc(['nama', 'kontak', 'tanggal', 'keluhan'].map(function (f) { return f + ': ' + (k.draf[f] || '–'); }).join(' · ')) + '</span></div>' : '') +
@@ -169,7 +169,7 @@
         }).join('') : '<div class="muted kecil" style="text-align:center">Belum ada pesan.</div>') + '</div>' +
         '<form class="ty-form ib-form" id="ibForm" onsubmit="return false"><textarea id="ibIn" rows="1" maxlength="2000" placeholder="Balas sebagai staf…" aria-label="Balasan">' + esc(draf) + '</textarea>' +
         '<button class="btn" id="ibKirim" aria-label="Kirim">' + ik('send') + '</button></form></div>';
-      ctx.on('click', '#ibMode', function (e, b) {
+      ctx.on('click', '#ibMode, [data-ambil]', function (e, b) {
         UI.kirim(b, null, function () { return T('inbox.mode', { nomor: nomor, mode: staf ? 'AI' : 'Staf' }); }).then(function (r) { UI.toast(r.mode === 'Staf' ? 'Percakapan diambil alih. AI berhenti membalas nomor ini.' : 'Dikembalikan ke asisten AI.'); Router.muatUlang(); }).catch(function () { });
       });
       var kirim = function () {

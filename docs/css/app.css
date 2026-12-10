@@ -477,3 +477,9 @@ input[type=search]:-webkit-autofill, input[data-cari]:-webkit-autofill, #acP:-we
 .bdh-per { gap: 8px; } .bdh-besar { font-size: 18px; }
 .bdh-in { width: 80px; } #bdhAturan .in.num { min-width: 120px; }
 .ig-instruksi { min-height: 96px; font-size: 16px; }
+
+/* v1.9.0: tombol Ambil alih (Inbox WA) lebih terlihat */
+.btn.ib-ambil { flex: none; background: #E8590C; border-color: #E8590C; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(232, 89, 12, .35); }
+.btn.ib-ambil:hover { background: #C94A06; border-color: #C94A06; color: #fff; }
+.banner .btn.ib-ambil { margin-left: auto; align-self: center; }
+.banner:has(.ib-ambil) { flex-wrap: wrap; align-items: center; }
