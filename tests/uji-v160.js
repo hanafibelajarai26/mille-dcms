@@ -196,7 +196,7 @@ cek('Kamis 21.00 & 08.59 → di luar shift', !CCx.statusShift(sv, '2026-12-10 21
 cek('Minggu 10.00 → di luar shift (bukan hari kerja)', !CCx.statusShift(sv, '2026-12-13 10:00').dalam);
 cek('semua hari dimatikan ("none") → selalu di luar shift', !CCx.statusShift(Object.assign({}, sv, { wa_ai_hari: 'none' }), '2026-12-10 10:00').dalam);
 cek('normalisasi nomor 08… / +62 / @s.whatsapp.net', CCx.nomorWA('0812-3456-7890') === '6281234567890' && CCx.nomorWA('+6281234567890') === '6281234567890' && CCx.nomorWA('6281234567890@s.whatsapp.net') === '6281234567890');
-cek('versi logika 1.6.0', CCx.VERSI === '1.6.0');
+cek('versi logika ≥ 1.6.0', /^1\.([6-9]|\d{2})\./.test(CCx.VERSI));
 const kode = ['backend/Kode.gs', 'backend/Integrasi.gs', 'backend/AI.gs', 'shared/logika.js'].map(f => require('fs').readFileSync(__dirname + '/../' + f, 'utf8')).join('\n');
 cek('tidak ada token/kunci tertulis di kode', !/TOKENFONNTE|AIza[0-9A-Za-z_-]{20}/.test(kode));
 

@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — AI.gs (v1.6.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI + asisten WA
+ * MILLE DCMS — AI.gs (v1.7.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI + asisten WA & Telegram
  * ---------------------------------------------------------------------
  * Pola skill setup-ai-api, disesuaikan dengan mesin DB aplikasi ini
  * (tabel Pengaturan_AI berkunci kolom `id`, tulis lewat kunci_/CC.handle).
@@ -435,7 +435,7 @@ function apiAiTanya_(ctx, d) {
   return { jawab: aiPotong_(jawab, 8000), penyedia: h.penyedia, model: h.model, ms: h.ms };
 }
 
-/* ======================= v1.6.0: ASISTEN AI WHATSAPP (di luar jam shift) ======================= */
+/* ======================= v1.6.0: ASISTEN AI WHATSAPP (+ v1.7.0 Telegram) ======================= */
 /** Prompt dibangun CC.waAiPrompt (Logika.gs) dari data publik klinik + percakapan nomor ini saja.
  *  Hasil = JSON { balas, niat, reservasi } — diterapkan CC.waAiTerapkan (hanya tab WA). Gagal → null. */
 function aiBalasWA_(nomor) {

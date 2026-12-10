@@ -20,7 +20,9 @@
     return s ? '<span class="badge ' + kls + '">' + esc(s) + '</span>' : '';
   }
   function badgeResv(s) { return '<span class="badge ' + (s === MENUNGGU ? 'kuning' : s === 'Dikonfirmasi' ? 'hijau' : 'lama') + '">' + esc(s) + '</span>'; }
-  function namaKontak(k) { return k.nama || (k.pasien && k.pasien.nama) || F.wa(k.nomor); }
+  function isTg(n) { return /^tg:/.test(String(n || '')); }                                 // v1.7.0: kontak Telegram
+  function labelNomor(n) { return isTg(n) ? 'Telegram' : F.wa(n); }
+  function namaKontak(k) { return k.nama || (k.pasien && k.pasien.nama) || labelNomor(k.nomor); }
 
   function bannerStatus(st) {
     var sh = st.shift || {}, b = [];
@@ -52,14 +54,14 @@
             return '<a class="ib-item' + (k.belum ? ' baru' : '') + '" href="#/inbox/' + encodeURIComponent(k.nomor) + '">' + M.avatar('', namaKontak(k)) +
               '<div class="grow" style="min-width:0"><div class="baris antara"><b class="trunc">' + esc(namaKontak(k)) + '</b><span class="muted kecil" style="flex:none">' + esc(jam(k.terakhir)) + '</span></div>' +
               '<div class="baris antara" style="gap:8px"><span class="muted kecil trunc">' + esc(k.pesan_terakhir || '') + '</span>' + (k.belum ? '<span class="jml-ib">' + k.belum + '</span>' : '') + '</div>' +
-              '<div class="baris wrap" style="gap:6px;margin-top:4px">' + (k.mode === 'Staf' ? '<span class="badge biru">' + ik('users', 'k') + 'Staf' + (k.diambil_oleh ? ': ' + esc(k.diambil_oleh) : '') + '</span>' : '<span class="badge lama">' + ik('bot', 'k') + 'AI</span>') +
+              '<div class="baris wrap" style="gap:6px;margin-top:4px">' + (isTg(k.nomor) ? '<span class="badge biru">' + ik('send', 'k') + 'Telegram</span>' : '') + (k.mode === 'Staf' ? '<span class="badge biru">' + ik('users', 'k') + 'Staf' + (k.diambil_oleh ? ': ' + esc(k.diambil_oleh) : '') + '</span>' : '<span class="badge lama">' + ik('bot', 'k') + 'AI</span>') +
               (k.perlu_staf ? '<span class="badge merah">Perlu staf</span>' : '') + (k.pasien ? '<span class="badge hijau">' + esc(k.pasien.no_rm) + '</span>' : '') + (k.draf ? '<span class="badge kuning">Reservasi diisi</span>' : '') + '</div></div></a>';
           }).join('') + '</div>'
           : '<div class="kartu kosong"><div class="bulat">' + ik('smartphone', 'b') + '</div><b>Belum ada percakapan</b><div class="muted kecil">Pesan WhatsApp pasien ke nomor klinik akan muncul di sini.</div></div>')
         : (d.reservasi.length ? '<div class="tumpuk s">' + d.reservasi.map(kartuResv).join('') + '</div>'
           : '<div class="kartu kosong"><div class="bulat">' + ik('calendar-clock', 'b') + '</div><b>Belum ada reservasi dari WhatsApp</b></div>');
       ctx.el.innerHTML =
-        '<div class="hal-head"><div><div class="h1">Inbox WA</div><div class="sub">Pesan WhatsApp masuk, balasan asisten AI, dan reservasi yang menunggu konfirmasi.</div></div>' +
+        '<div class="hal-head"><div><div class="h1">Inbox WA</div><div class="sub">Pesan WhatsApp & Telegram masuk, balasan asisten AI, dan reservasi yang menunggu konfirmasi.</div></div>' +
         '<div class="baris wrap">' + (d.status.demo ? '<button class="btn ghost kecil" id="ibSim">' + ik('send', 'k') + 'Simulasi pesan</button>' : '') + '<button class="btn ghost kecil" id="ibSegar">' + ik('refresh-cw', 'k') + 'Muat ulang</button></div></div>' +
         '<div class="tumpuk">' + bannerStatus(d.status) +
         '<div class="tabs"><button class="' + (h.tab === 'chat' ? 'aktif' : '') + '" data-tab="chat">Percakapan' + (belum ? ' <span class="jml-ib">' + belum + '</span>' : '') + '</button>' +
@@ -76,7 +78,7 @@
   }
 
   function kartuResv(r, diChat) {
-    return '<article class="kartu tumpuk s" data-resv-kartu="' + esc(r.id) + '"><div class="baris antara wrap"><div style="min-width:0"><b>' + esc(r.nama) + '</b><div class="muted kecil">' + esc(F.wa(r.nomor)) + ' · masuk ' + esc(jam(r.waktu)) + '</div></div>' + badgeResv(r.status) + '</div>' +
+    return '<article class="kartu tumpuk s" data-resv-kartu="' + esc(r.id) + '"><div class="baris antara wrap"><div style="min-width:0"><b>' + esc(r.nama) + '</b><div class="muted kecil">' + esc(labelNomor(r.nomor)) + ' · masuk ' + esc(jam(r.waktu)) + '</div></div>' + badgeResv(r.status) + '</div>' +
       '<div class="ib-resv"><span>' + ik('calendar', 'k') + esc(F.hariPanjang(r.tanggal)) + '</span><span>' + ik('stethoscope', 'k') + esc(r.keluhan) + '</span><span>' + ik('phone', 'k') + 'Kontak/RM: ' + esc(r.kontak) + '</span></div>' +
       (r.status === MENUNGGU ? '<div class="baris wrap" style="justify-content:flex-end">' + (diChat ? '' : '<a class="btn ghost kecil" href="#/inbox/' + encodeURIComponent(r.nomor) + '">' + ik('message-circle', 'k') + 'Buka chat</a>') + '<button class="btn ghost kecil" data-tolak="' + esc(r.id) + '">' + ik('x', 'k') + 'Tolak</button><button class="btn kecil" data-konfirmasi="' + esc(r.id) + '">' + ik('calendar-check', 'k') + 'Konfirmasi & buat jadwal</button></div>'
         : (r.diproses_oleh ? '<div class="muted kecil">Diproses oleh ' + esc(r.diproses_oleh) + (r.jadwal_id ? ' · jadwal ' + esc(r.jadwal_id) : '') + '</div>' : ''));
@@ -110,7 +112,7 @@
         $('#ibCariP', b).onclick = function () { a.tutup(); bukaJadwal(r, null); };
         $('#ibBaruP', b).onclick = function () {
           a.tutup();
-          var wa = W.CC && CC.normWA(r.kontak) ? CC.normWA(r.kontak) : r.nomor;    // kontak berupa No. HP → pakai itu, selain itu nomor WA pengirim
+          var wa = W.CC && CC.normWA(r.kontak) ? CC.normWA(r.kontak) : isTg(r.nomor) ? '' : r.nomor;    // kontak berupa No. HP → pakai itu, selain itu nomor WA pengirim (Telegram: kosong)
           Form.pasien({ nama: r.nama, wa: wa }, function (p) { bukaJadwal(r, p); });
         };
       }
@@ -131,9 +133,9 @@
   function simulasi() {
     UI.sheet({
       judul: 'Simulasi pesan masuk (demo)',
-      isi: '<form class="tumpuk" onsubmit="return false"><div class="form-grid dua"><div class="field"><label>Nomor pengirim</label><input class="in" name="nomor" inputmode="tel" value="6281299990001"></div><div class="field"><label>Nama WhatsApp</label><input class="in" name="nama" value="Pasien Demo"></div></div>' +
+      isi: '<form class="tumpuk" onsubmit="return false"><div class="field"><label>Saluran</label><select class="in" name="kanal"><option value="wa">WhatsApp</option><option value="telegram">Telegram (bot)</option></select></div><div class="form-grid dua"><div class="field"><label>Nomor / Chat ID pengirim</label><input class="in" name="nomor" inputmode="tel" value="6281299990001"></div><div class="field"><label>Nama WhatsApp</label><input class="in" name="nama" value="Pasien Demo"></div></div>' +
         '<div class="field"><label>Pesan</label><textarea class="in" name="pesan" rows="3" placeholder="mis. Halo, saya mau reservasi besok, nama saya Rani, keluhan gigi berlubang, pakai nomor ini"></textarea></div>' +
-        '<div class="muted kecil">Coba juga: "jam buka?", "alamatnya di mana?", "berapa biaya scaling?". Hasilnya mengikuti jam shift & pengaturan asisten di Integrasi → WhatsApp.</div></form>',
+        '<div class="muted kecil">Coba juga: "jam buka?", "alamatnya di mana?", "berapa biaya scaling?". Hasilnya mengikuti jam shift & mode di Integrasi → WhatsApp / Telegram. Untuk Telegram, nomor diisi Chat ID (angka).</div></form>',
       tombol: [{ label: 'Tutup', kelas: 'ghost', aksi: 'tutup' }, { label: 'Kirim', ikon: 'send', aksi: function (api, btn) {
         var f = M.ambilForm(api.body); if (!f.pesan) { UI.toast('Tulis pesannya dulu.', 'galat'); return; }
         UI.kirim(btn, api.body, function () { return T('inbox.simulasi', f); }).then(function (r) {
@@ -155,9 +157,9 @@
       ctx.el.innerHTML =
         '<div class="ib-chat">' +
         '<div class="ib-head"><a class="ib" href="#/inbox" aria-label="Kembali">' + ik('chevron-left') + '</a>' + M.avatar('', namaKontak(k)) +
-        '<div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(namaKontak(k)) + '</b><span class="muted kecil">' + esc(F.wa(k.nomor)) + (k.pasien ? ' · <a href="#/pasien/' + esc(k.pasien.id) + '">' + esc(k.pasien.no_rm) + '</a>' : '') + '</span></div>' +
+        '<div class="grow" style="min-width:0"><b class="trunc" style="display:block">' + esc(namaKontak(k)) + '</b><span class="muted kecil">' + (isTg(k.nomor) ? ik('send', 'k') + ' ' : '') + esc(labelNomor(k.nomor)) + (k.pasien ? ' · <a href="#/pasien/' + esc(k.pasien.id) + '">' + esc(k.pasien.no_rm) + '</a>' : '') + '</span></div>' +
         '<button class="btn ' + (staf ? 'ghost' : '') + ' kecil" id="ibMode">' + ik(staf ? 'bot' : 'users', 'k') + (staf ? 'Kembalikan ke AI' : 'Ambil alih') + '</button></div>' +
-        '<div class="banner ' + (staf ? 'biru' : 'hijau') + '">' + ik(staf ? 'users' : 'bot') + '<span>' + (staf ? 'Diambil alih ' + esc(k.diambil_oleh || 'staf') + ': AI tidak membalas nomor ini sampai dikembalikan.' : 'AI boleh membalas nomor ini di luar jam shift. Membalas dari sini otomatis mengambil alih.') + '</span></div>' +
+        '<div class="banner ' + (staf ? 'biru' : 'hijau') + '">' + ik(staf ? 'users' : 'bot') + '<span>' + (staf ? 'Diambil alih ' + esc(k.diambil_oleh || 'staf') + ': AI tidak membalas ' + (isTg(k.nomor) ? 'chat' : 'nomor') + ' ini sampai dikembalikan.' : 'AI boleh membalas ' + (isTg(k.nomor) ? 'chat Telegram' : 'nomor') + ' ini sesuai mode di Integrasi. Membalas dari sini otomatis mengambil alih.') + '</span></div>' +
         (k.perlu_staf ? '<div class="banner merah">' + ik('triangle-alert') + '<span>Pasien ini perlu dibalas staf (minta staf, pertanyaan di luar kemampuan AI, atau AI gagal).</span></div>' : '') +
         (menunggu.length ? '<div class="tumpuk s">' + menunggu.map(function (r) { return kartuResv(r, true); }).join('') + '</div>' : '') +
         (k.draf ? '<div class="banner kuning">' + ik('calendar-clock') + '<span>AI sedang mengumpulkan data reservasi: ' + esc(['nama', 'kontak', 'tanggal', 'keluhan'].map(function (f) { return f + ': ' + (k.draf[f] || '–'); }).join(' · ')) + '</span></div>' : '') +

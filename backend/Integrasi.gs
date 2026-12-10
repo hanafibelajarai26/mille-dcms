@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — Integrasi.gs (v1.3.0, + v1.6.0 webhook WA masuk)
+ * MILLE DCMS — Integrasi.gs (v1.3.0, + v1.6.0 webhook WA masuk, v1.7.0 chat pasien Telegram)
  * ---------------------------------------------------------------------
  * Bagian server dari menu Integrasi:
  *  1. Login Google  — verifikasi ID token Google Identity Services.
@@ -110,7 +110,7 @@ function apiTgPasang_(ctx, d) {
   var me = tg_('getMe', {});
   var rahasia = acak_(40, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789');
   tg_('setWebhook', { url: url + '?tg=' + rahasia, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true, max_connections: 5 });
-  try { tg_('setMyCommands', { commands: [{ command: 'bantuan', description: 'Cara mengisi data lewat bot' }, { command: 'batal', description: 'Batalkan data yang belum disimpan' }] }); } catch (e) { }
+  try { tg_('setMyCommands', { commands: [{ command: 'bantuan', description: 'Bantuan' }, { command: 'chatid', description: 'Lihat Chat ID (untuk staf klinik)' }, { command: 'batal', description: 'Batalkan data yang belum disimpan' }] }); } catch (e) { }
   setRahasia_('TELEGRAM_WEBHOOK_SECRET', rahasia);
   setRahasia_('TELEGRAM_BOT_NAMA', me.username || '');
   return { bot: me.username || '', pesan: 'Bot @' + (me.username || '?') + ' tersambung. Kirim /start ke bot untuk melihat Chat ID Anda.' };
@@ -152,6 +152,8 @@ function tgPesan_(m) {
   var chat = m.chat && m.chat.id, teks = String(m.text || m.caption || '').trim();
   if (!chat || (m.chat.type && m.chat.type !== 'private')) return;
   var akun = CC.tgAkun(chat);
+  if (/^\/(chatid|id)\b/i.test(teks)) { tgKirim_(chat, 'Chat ID Anda: <code>' + chat + '</code>' + (akun ? '' : '\nUntuk staf klinik: minta Owner mendaftarkan Chat ID ini di menu <b>Integrasi → Telegram</b>.')); return; }
+  if (!akun && CC.tgMode() !== 'perintah') { tgPasien_(m, chat, teks); return; }      // v1.7.0: bot chat AI untuk pasien
   if (!akun) { tgKirim_(chat, 'Halo! Chat ID Anda: <code>' + chat + '</code>\nMinta Owner klinik mendaftarkan Chat ID ini di aplikasi: menu <b>Integrasi → Telegram</b>.'); return; }
   if (/^\/(start|bantuan|help)\b/i.test(teks)) { tgKirim_(chat, 'Halo, ' + h_(akun.nama) + '.\n\n' + TG_BANTUAN); return; }
   if (/^\/batal\b/i.test(teks)) { CacheService.getScriptCache().remove('tgakhir_' + chat); tgKirim_(chat, 'Data yang belum disimpan sudah dibatalkan.'); return; }
@@ -272,6 +274,38 @@ function waWebhook_(e) {
   } catch (err) { console.error('Webhook WA: ' + (err.stack || err)); }
   return keluar;
 }
+/* ===== v1.7.0: chat pasien lewat bot Telegram (mode "Chat dengan AI" / "Campuran") =====
+ * Alurnya sama dengan WA: catat di Inbox (id kontak 'tg:<chat_id>') → AI dari Integrasi → balas lewat bot.
+ * Bot hanya kurir; AI tidak pernah mengubah rekam medis/tagihan/data pasien. */
+function tgPasien_(m, chat, teks) {
+  var nama = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ') || (m.from && m.from.username) || '';
+  if (/^\/start\b/i.test(teks)) teks = 'Halo';
+  else if (/^\/(bantuan|help)\b/i.test(teks)) teks = 'Bantuan, apa saja yang bisa ditanyakan?';
+  if (!teks && m.photo) teks = '[Foto]';
+  if (!teks && (m.document || m.voice || m.sticker)) teks = '[Lampiran]';
+  if (!teks) return;
+  var r = kunci_(function () { return CC.waMasuk({ kanal: 'telegram', nomor: String(chat), nama: nama, pesan: teks }); });
+  if (r.aksi === 'abaikan') return;
+  if (r.aksi === 'diam') { waNotifStaf_(r, teks); return; }
+  try { tg_('sendChatAction', { chat_id: chat, action: 'typing' }); } catch (e) { }
+  var hasil = null;
+  if (r.aksi === 'ai') { try { hasil = aiBalasWA_(r.nomor); } catch (x) { console.error('AI Telegram: ' + x.message); } }
+  var out = kunci_(function () { return CC.waAiTerapkan(r.nomor, hasil, r); });
+  if (out.kirim && out.pesan_id) {
+    var k = tgKirimKontak_(r.nomor, out.teks);
+    kunci_(function () { CC.waTandaiKirim(out.pesan_id, k.ok, k.ket); });
+  }
+  if (!hasil) waNotifStaf_(r, teks);
+}
+/** Teks gaya WhatsApp (*tebal*, _miring_) → HTML Telegram yang aman. */
+function tgDariTeksWA_(t) {
+  return h_(t).replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>');
+}
+function tgKirimKontak_(id, teks) {
+  try { tg_('sendMessage', { chat_id: String(id).replace(/^tg:/, ''), text: tgDariTeksWA_(teks), parse_mode: 'HTML', disable_web_page_preview: true }); return { ok: true, ket: '' }; }
+  catch (e) { return { ok: false, ket: e.message }; }
+}
+
 /** Beri tahu staf (Telegram, bila bot tersambung) — maks. 1x per nomor per 30 menit. */
 function waNotifStaf_(r, teks) {
   try {
@@ -282,7 +316,8 @@ function waNotifStaf_(r, teks) {
     chat.forEach(function (x) {
       var a = DB.get('Pengguna', x.pengguna_id);
       if (!a || ['owner', 'admin'].indexOf(a.peran) < 0 || (a.aktif !== '' && a.aktif !== undefined && !CC.util.ya(a.aktif))) return;
-      tgKirim_(x.chat_id, '💬 <b>WA masuk</b> dari ' + h_(r.nama || r.nomor) + ' (' + h_(r.nomor) + ')\n' + h_(String(teks).slice(0, 300)) + '\n\n<i>' + h_(r.alasan || '') + ' · balas lewat menu Inbox WA di aplikasi.</i>');
+      var tg = r.kanal === 'telegram';
+      tgKirim_(x.chat_id, '💬 <b>' + (tg ? 'Telegram' : 'WA') + ' masuk</b> dari ' + h_(r.nama || (tg ? 'pasien' : r.nomor)) + (tg ? '' : ' (' + h_(r.nomor) + ')') + '\n' + h_(String(teks).slice(0, 300)) + '\n\n<i>' + h_(r.alasan || '') + ' · balas lewat menu Inbox WA di aplikasi.</i>');
     });
   } catch (e) { console.error('Notif staf WA: ' + e); }
 }
@@ -290,6 +325,12 @@ function waNotifStaf_(r, teks) {
 function apiInboxBalas_(ctx, d) {
   var r = kunci_(function () { return CC.A['inbox.balas']._asli(ctx, d); });
   var m = DB.get('Percakapan_WA', r.id), s = { code: 0, j: {} };
+  if (r.kanal === 'telegram') {                                             // v1.7.0: kontak Telegram dibalas lewat bot
+    var k = tgKirimKontak_(r.nomor, String(m ? m.pesan : d.pesan));
+    kunci_(function () { CC.waTandaiKirim(r.id, k.ok, k.ket); });
+    r.terkirim = k.ok; if (!k.ok) r.galat = 'Pesan tercatat, tetapi bot Telegram gagal mengirim: ' + k.ket;
+    return r;
+  }
   try { s = fonnte_('send', { target: r.nomor, message: String(m ? m.pesan : d.pesan), countryCode: '62' }); } catch (x) { s.j = { reason: x.message }; }
   var ok = s.code === 200 && !!s.j.status, ket = ok ? '' : (s.j.reason || s.j.detail || ('HTTP ' + s.code));
   kunci_(function () { CC.waTandaiKirim(r.id, ok, ket); });

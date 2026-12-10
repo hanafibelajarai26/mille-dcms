@@ -1,4 +1,4 @@
-# Mille Dental Care Management System (MDCMS) v1.6.0
+# Mille Dental Care Management System (MDCMS) v1.7.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
@@ -6,6 +6,8 @@ inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v1.7.0: pilihan mode balasan WhatsApp (notifikasi saja / AI selalu / campuran) dan mode bot Telegram (perintah saja / chat AI / campuran);
+chat pasien di Telegram masuk **Inbox WA** dengan tombol Ambil alih.
 v1.6.0: WhatsApp masuk lewat webhook Fonnte, asisten AI di luar jam shift, menu **Inbox WA**, dan perbaikan Tanya AI di HP.
 
 ```
@@ -20,7 +22,7 @@ Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps 
 | `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
 | `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
 | `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
-| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji; `uji-v160.js`, 75 uji) |
+| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji; `uji-v160.js`, 75 uji; `uji-v170.js`, 70 uji) |
 
 ## Pemasangan
 
@@ -150,6 +152,24 @@ lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang fo
 
 Upgrade dari v1.4.0: tempel ulang 6 berkas backend (berubah: `Logika.gs`, `AI.gs`), Deploy → Manage deployments → Edit → **New version**.
 Tidak ada kolom/tab baru (`sinkronSkema` tidak wajib). Unggah ulang folder `docs/` (berkas baru `docs/js/tanya.js`), pertahankan `docs/js/config.js` lama.
+
+## Pembaruan v1.7.0 (mode WhatsApp & mode bot Telegram)
+
+1. **Mode WhatsApp** (Integrasi → WhatsApp → *Mode balasan WhatsApp*, `Pengaturan.wa_mode`):
+   *Notifikasi saja (AI mati)* · *Chat dengan AI (selalu)*, termasuk di jam shift · *Campuran* (perilaku v1.6.0: staf di jam shift, AI di luar jam).
+   Data lama tanpa `wa_mode` dibaca dari `wa_ai_aktif` (Ya → Campuran, kosong → Notifikasi saja), jadi perilaku setelah upgrade tidak berubah.
+2. **Mode bot Telegram** (Integrasi → Telegram → *Mode bot untuk pasien*, `Pengaturan.tg_mode`, bawaan *Perintah saja*):
+   *Perintah saja* (seperti v1.3–v1.6: hanya chat tim terdaftar, chat lain dibalas Chat ID) · *Chat dengan AI* (pasien chat dengan bot, AI dari
+   Integrasi membalas setiap saat) · *Campuran* (jam shift → diteruskan ke staf, di luar jam → AI). Bot hanya kurir; AI-nya tetap dari tab AI.
+   Chat tim yang terdaftar tetap memakai alur isi data (AI menyiapkan, tersimpan setelah ✅) di semua mode.
+3. **Telegram di Inbox**: kontak Telegram memakai id `tg:<chat_id>` di tab yang sama (`Kontak_WA`, `Percakapan_WA`, `Reservasi_WA`), tampil dengan
+   label Telegram. Ambil alih / Kembalikan ke AI / balasan staf sama seperti WA; balasan staf dikirim lewat bot (`tgKirimKontak_`, *tebal* → `<b>`).
+   Prompt AI untuk Telegram meminta nomor HP/No. RM (nomor tidak terlihat di Telegram). AI tetap tidak bisa mengubah rekam medis/tagihan/jadwal/pasien.
+4. Perintah bot baru **/chatid**: selalu membalas Chat ID, untuk mendaftarkan staf baru saat bot sudah melayani pasien.
+
+Tidak ada tab/kolom baru → **tidak perlu `sinkronSkema`**. Upgrade dari v1.6.0: tempel ulang `Kode.gs`, `Logika.gs`, `AI.gs`, `Integrasi.gs`
+→ Deploy → Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` (pertahankan `docs/js/config.js`).
+Lalu Integrasi → Telegram → pilih mode bot → *Simpan mode*; Integrasi → WhatsApp → cek mode → Simpan.
 
 ## Pembaruan v1.6.0 (WA masuk + asisten AI, Tanya AI di HP)
 

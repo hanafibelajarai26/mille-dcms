@@ -149,11 +149,12 @@
       var lanjut = w.ai.webhook_rahasia ? UI.konfirmasi({ judul: 'Buat alamat webhook baru?', pesan: 'Alamat lama langsung tidak berlaku. Tempel alamat baru di dashboard Fonnte setelah ini.', ok: 'Buat baru' }) : Promise.resolve(true);
       lanjut.then(function (y) { if (y) UI.kirim(b, null, function () { return T('integrasi.waAi', { webhookBaru: true }); }).then(function () { UI.toast('Alamat webhook dibuat. Salin lalu tempel di dashboard Fonnte.'); Router.muatUlang(); }).catch(function () { }); });
     });
+    ctx.on('change', '[name="wa_mode"]', function (e, b) { tandaiMode($('#igWaAi', el), b); });
     ctx.on('click', '#igWaAiSimpan', function (e, b) {
       var f = $('#igWaAi', el), hari = [];
       for (var i = 0; i < 7; i++) { var c = f.querySelector('[name="hari_' + i + '"]'); if (c && c.checked) hari.push(i); }
-      UI.kirim(b, f, function () { return T('integrasi.waAi', { aktif: f.querySelector('[name="wa_ai_aktif"]').checked, hari: hari }); }).then(function (r) {
-        UI.toast(r.aktif ? 'Asisten AI WhatsApp aktif di luar jam shift.' : 'Asisten AI WhatsApp dimatikan. Semua pesan diteruskan ke staf.'); Router.muatUlang();
+      UI.kirim(b, f, function () { var md = f.querySelector('[name="wa_mode"]:checked'); return T('integrasi.waAi', { mode: md ? md.value : 'notifikasi', hari: hari }); }).then(function (r) {
+        UI.toast({ notifikasi: 'Asisten AI WhatsApp dimatikan. Semua pesan diteruskan ke staf.', ai: 'Asisten AI WhatsApp membalas setiap saat.', campuran: 'Asisten AI WhatsApp aktif di luar jam shift.' }[r.mode] || 'Tersimpan.'); Router.muatUlang();
       }).catch(function () { });
     });
     ctx.on('click', '[data-mode]', function (e, b) {
@@ -180,12 +181,28 @@
   }
 
   /* v1.6.0: kartu "Pesan masuk & Asisten AI" di tab WhatsApp */
+  /* v1.7.0: pilihan mode (WA & Telegram) */
+  function pilihMode(nama, opsi, nilai) {
+    return '<div class="ig-mode" role="radiogroup">' + opsi.map(function (o) {
+      return '<label class="ig-mode-op' + (o[0] === nilai ? ' on' : '') + '"><input type="radio" name="' + nama + '" value="' + o[0] + '"' + (o[0] === nilai ? ' checked' : '') + '><span><b>' + esc(o[1]) + '</b><span class="muted kecil">' + o[2] + '</span></span></label>';
+    }).join('') + '</div>';
+  }
+  function tandaiMode(form, b) { Array.prototype.forEach.call(form.querySelectorAll('.ig-mode-op'), function (x) { x.classList.toggle('on', x.contains(b)); }); }
+  var WA_MODE_OP = [
+    ['notifikasi', 'Notifikasi saja (AI mati)', 'Semua pesan masuk ke Inbox WA dan diteruskan ke staf. Tidak ada balasan otomatis.'],
+    ['ai', 'Chat dengan AI (selalu)', 'AI membalas setiap saat, termasuk di jam shift. Staf tetap bisa menekan <b>Ambil alih</b>.'],
+    ['campuran', 'Campuran (disarankan)', 'Di jam Shift 1 / Shift 2 pesan diteruskan ke staf; di luar jam itu AI yang membalas.']];
+  var TG_MODE_OP = [
+    ['perintah', 'Perintah saja (bawaan)', 'Bot hanya untuk tim klinik yang terdaftar (isi rekam medis / pasien baru). Chat lain hanya dibalas Chat ID-nya.'],
+    ['ai', 'Chat dengan AI', 'Pasien bisa chat dengan bot; AI dari tab AI yang membalas setiap saat, termasuk di jam shift.'],
+    ['campuran', 'Campuran', 'Di jam Shift 1 / Shift 2 chat pasien diteruskan ke staf; di luar jam itu AI yang membalas.']];
+
   function kartuWaAi(a, d) {
     a = a || {}; var url = a.webhook_rahasia && CFG.GAS_API_URL ? String(CFG.GAS_API_URL).trim() + '?wa=' + a.webhook_rahasia : '';
     var sh = a.shift || {}, NH = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-    var siap = a.aktif && !!a.webhook_rahasia && a.siap;
+    var mode = a.mode || (a.aktif ? 'campuran' : 'notifikasi'), siap = a.aktif && !!a.webhook_rahasia && a.siap;
     return '<form class="kartu tumpuk" id="igWaAi" onsubmit="return false"><div class="kartu-head"><h2>' + ik('bot') + ' Pesan masuk & Asisten AI</h2>' + chip(siap, 'Aktif', a.aktif ? 'Belum lengkap' : 'Nonaktif') + '</div>' +
-      '<div class="muted kecil">Pesan pasien ke nomor WhatsApp klinik masuk ke menu <a href="#/inbox"><b>Inbox WA</b></a>. Di dalam jam Shift 1 / Shift 2 pesan hanya diteruskan ke staf. Di luar jam itu asisten AI menjawab pertanyaan umum (jam buka, alamat, biaya) dan mencatat reservasi sebagai <b>Menunggu konfirmasi staf</b>. AI tidak bisa mengubah rekam medis, tagihan, jadwal, atau data pasien.</div>' +
+      '<div class="muted kecil">Pesan pasien ke nomor WhatsApp klinik masuk ke menu <a href="#/inbox"><b>Inbox WA</b></a>. Pilih di bawah kapan asisten AI membalas. Asisten AI menjawab pertanyaan umum (jam buka, alamat, biaya) dan mencatat reservasi sebagai <b>Menunggu konfirmasi staf</b>. AI tidak bisa mengubah rekam medis, tagihan, jadwal, atau data pasien.</div>' +
       (!d.ai.aktif ? '<div class="banner kuning">' + ik('triangle-alert') + '<span>Belum ada penyedia AI aktif. Aktifkan di tab <a href="#" data-ke="ai">AI</a>. Tanpa AI, pasien hanya menerima balasan "akan dibalas staf".</span></div>' : '') +
       (!a.token_ada && !d.demo ? '<div class="banner kuning">' + ik('triangle-alert') + '<span>Simpan token Fonnte di atas dulu supaya balasan bisa dikirim.</span></div>' : '') +
       '<div class="lbl">1. Alamat webhook</div>' +
@@ -196,11 +213,10 @@
       '<ol class="ig-langkah"><li><span>Buka <a href="https://md.fonnte.com" target="_blank" rel="noopener">md.fonnte.com</a> → menu <b>Device</b> → tombol <b>Edit</b> pada perangkat klinik.</span></li>' +
       '<li><span>Tempel alamat di atas ke kolom <b>Webhook</b>, lalu <b>Save</b>. Bila ada pilihan <b>Autoread</b>, nyalakan.</span></li>' +
       '<li><span>Kirim pesan tes dari HP lain ke nomor klinik, lalu cek menu <b>Inbox WA</b>. Catatan: fitur autoreply bawaan Fonnte tidak berjalan selama webhook dipakai.</span></li></ol>' +
-      '<div class="lbl">2. Asisten AI</div>' +
-      '<label class="cek"><input type="checkbox" name="wa_ai_aktif"' + (a.aktif ? ' checked' : '') + '> Asisten AI membalas pesan di luar jam shift</label>' +
+      '<div class="lbl">2. Mode balasan WhatsApp</div>' + pilihMode('wa_mode', WA_MODE_OP, mode) +
       '<div class="field"><label>Hari kerja staf (jam shift berlaku di hari ini)</label><div class="baris wrap">' + NH.map(function (n, i) { return '<label class="chip" style="cursor:pointer"><input type="checkbox" name="hari_' + i + '"' + ((a.hari || []).indexOf(i) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '</div>' +
-      '<div class="bantu">Jam shift: Shift 1 ' + esc(sh.shift_1 || '-') + ', Shift 2 ' + esc(sh.shift_2 || '-') + ' (ubah di Profil Klinik). Di hari yang tidak dicentang, AI membalas sepanjang hari.</div></div>' +
-      '<div class="banner biru">' + ik('clock') + '<span>Sekarang ' + esc((sh.hari || '') + ' ' + (sh.jam || '')) + ' WIB: ' + (sh.dalam ? '<b>' + esc(sh.shift) + '</b>, pesan diteruskan ke staf.' : '<b>di luar jam shift</b>' + (a.aktif ? ', AI membalas.' : '.')) + '</span></div>' +
+      '<div class="bantu">Jam shift: Shift 1 ' + esc(sh.shift_1 || '-') + ', Shift 2 ' + esc(sh.shift_2 || '-') + ' (ubah di Profil Klinik). Pada mode Campuran, di hari yang tidak dicentang AI membalas sepanjang hari.</div></div>' +
+      '<div class="banner biru">' + ik('clock') + '<span>Sekarang ' + esc((sh.hari || '') + ' ' + (sh.jam || '')) + ' WIB: ' + (mode === 'notifikasi' ? (sh.dalam ? '<b>' + esc(sh.shift) + '</b>' : '<b>di luar jam shift</b>') + ', AI mati: pesan diteruskan ke staf.' : mode === 'ai' ? (sh.dalam ? esc(sh.shift) : 'di luar jam shift') + ', <b>AI membalas</b> (mode selalu).' : sh.dalam ? '<b>' + esc(sh.shift) + '</b>, pesan diteruskan ke staf.' : '<b>di luar jam shift</b>, AI membalas.') + '</span></div>' +
       '<div class="baris" style="justify-content:flex-end"><a class="btn ghost kecil" href="#/inbox">' + ik('smartphone', 'k') + 'Buka Inbox WA</a><button class="btn" id="igWaAiSimpan">' + ik('check') + 'Simpan</button></div></form>';
   }
 
@@ -232,12 +248,17 @@
       '<ol class="ig-langkah"><li><span>Di Telegram, buka <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> → ketik <span class="mono">/newbot</span> → beri nama, lalu username berakhiran <span class="mono">bot</span>.</span></li>' +
       '<li><span>BotFather mengirim <b>token</b> (mis. <span class="mono">123456789:AA…</span>). Tempel di bawah → Simpan.</span></li>' +
       '<li><span>Tekan <b>Sambungkan bot</b>. Aplikasi memasang webhook ke server Apps Script dengan kode rahasia acak.</span></li>' +
-      '<li><span>Tiap anggota tim membuka bot dan mengetik <span class="mono">/start</span>. Bot membalas <b>Chat ID</b>; daftarkan di tabel bawah.</span></li></ol>' +
+      '<li><span>Tiap anggota tim membuka bot dan mengetik <span class="mono">/chatid</span>. Bot membalas <b>Chat ID</b>; daftarkan di tabel bawah.</span></li></ol>' +
       inputRahasia('TELEGRAM_BOT_TOKEN', t.token_ada, t.token_samar, 'Tempel token bot dari BotFather') +
       (t.token_ada ? '<div class="ig-baris"><button class="btn kecil" id="igTgPasang"' + (siapUrl ? '' : ' disabled') + '>' + ik('link-2', 'k') + (t.webhook ? 'Sambungkan ulang' : 'Sambungkan bot') + '</button><button class="btn ghost kecil" id="igTgInfo">' + ik('refresh-cw', 'k') + 'Cek status</button>' +
         (t.bot ? '<a class="btn ghost kecil" href="https://t.me/' + esc(t.bot) + '" target="_blank" rel="noopener">' + ik('external-link', 'k') + 'Buka @' + esc(t.bot) + '</a>' : '') + '</div>' +
         (siapUrl ? '' : '<div class="muted kecil">Sambungkan bot butuh backend asli (GAS_API_URL di config.js).</div>') + '<div id="igTgHasil"></div>' : '') + '</section>' +
-      '<section class="kartu tumpuk"><div class="kartu-head"><h2>' + ik('users') + ' Chat yang boleh mengisi data</h2><span class="muted kecil">Chat lain hanya dibalas Chat ID-nya</span></div>' +
+      '<form class="kartu tumpuk" id="igTgMode" onsubmit="return false"><div class="kartu-head"><h2>' + ik('message-circle') + ' Mode bot untuk pasien</h2>' + chip(t.mode && t.mode !== 'perintah', t.mode === 'ai' ? 'Chat AI' : 'Campuran', 'Perintah saja') + '</div>' +
+      '<div class="muted kecil">Bot hanya kurir: yang menjawab tetap AI dari tab <a href="#" data-ke="ai">AI</a>. Chat pasien tercatat di menu <a href="#/inbox"><b>Inbox WA</b></a> (label Telegram) dan staf bisa menekan <b>Ambil alih</b> lalu membalas dari aplikasi. AI hanya menjawab pertanyaan umum dan mencatat reservasi <b>Menunggu konfirmasi staf</b>; tidak bisa mengubah rekam medis, tagihan, jadwal, atau data pasien. Chat tim yang terdaftar di bawah tetap memakai alur isi data (simpan setelah ✅).</div>' +
+      pilihMode('tg_mode', TG_MODE_OP, t.mode || 'perintah') +
+      ((t.shift || {}).shift_1 ? '<div class="bantu">Jam shift: Shift 1 ' + esc(t.shift.shift_1) + ', Shift 2 ' + esc(t.shift.shift_2 || '-') + '; hari kerja mengikuti pengaturan di tab WhatsApp.</div>' : '') +
+      '<div class="baris" style="justify-content:flex-end">' + (t.mode && t.mode !== 'perintah' ? '<a class="btn ghost kecil" href="#/inbox">' + ik('smartphone', 'k') + 'Buka Inbox</a>' : '') + '<button class="btn" id="igTgModeSimpan">' + ik('check') + 'Simpan mode</button></div></form>' +
+      '<section class="kartu tumpuk"><div class="kartu-head"><h2>' + ik('users') + ' Chat yang boleh mengisi data</h2><span class="muted kecil">' + (t.mode && t.mode !== 'perintah' ? 'Chat lain dilayani sebagai pasien' : 'Chat lain hanya dibalas Chat ID-nya') + '</span></div>' +
       (t.chat.length ? '<div class="list-sederhana">' + t.chat.map(function (c) {
         return '<div>' + M.avatar('', c.nama, 'k') + '<div class="grow" style="min-width:0"><b>' + esc(c.nama) + '</b><div class="muted kecil"><span class="mono">' + esc(c.chat_id) + '</span> · ' + esc(c.peran) + (c.aktif ? '' : ' · akun nonaktif') + '</div></div>' +
           '<button class="btn ghost kecil" data-tg-uji="' + esc(c.chat_id) + '">' + ik('send', 'k') + 'Tes</button><button class="btn ghost kecil" data-tg-hapus="' + esc(c.chat_id) + '" aria-label="Hapus">' + ik('trash-2', 'k') + '</button></div>';
@@ -246,6 +267,11 @@
       '<div class="field" data-f="pengguna_id"><label>Akun di aplikasi</label><select class="in" name="pengguna_id"><option value="">Pilih akun</option>' + d.google.akun.filter(function (a) { return a.aktif; }).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.nama + ' — ' + a.label_peran) + '</option>'; }).join('') + '</select></div></form>' +
       '<div class="baris" style="justify-content:flex-end"><button class="btn kecil" id="igTgTambah">' + ik('plus', 'k') + 'Daftarkan chat</button></div>' +
       '<div class="banner biru">' + ik('info') + '<span><b>Apa yang bisa dilakukan lewat bot:</b> dokter mengirim catatan perawatan → tersimpan sebagai Rekam Medis Baru (tagihan & stok ikut seperti di aplikasi). Owner/perawat → Riwayat Lama. Owner/Admin/dokter dapat mendaftarkan pasien baru. Foto catatan juga bisa dikirim. Setiap data tampil dulu dan baru tersimpan setelah tombol <b>✅ Simpan</b> ditekan.</span></div></section></div>';
+    ctx.on('change', '[name="tg_mode"]', function (e, b) { tandaiMode($('#igTgMode', el), b); });
+    ctx.on('click', '#igTgModeSimpan', function (e, b) {
+      var md = $('#igTgMode', el).querySelector('[name="tg_mode"]:checked');
+      UI.kirim(b, null, function () { return T('integrasi.tgMode', { mode: md ? md.value : 'perintah' }); }).then(function (r) { UI.toast('Mode bot: ' + r.label + '.'); Router.muatUlang(); }).catch(function () { });
+    });
     ctx.on('click', '#igTgPasang', function (e, b) {
       UI.kirim(b, null, function () { return T('integrasi.tgPasang', { url: CFG.GAS_API_URL }); }).then(function (r) { UI.toast(r.pesan); Router.muatUlang(); }).catch(function () { });
     });
