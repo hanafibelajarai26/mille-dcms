@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — AI.gs (v1.7.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI + asisten WA & Telegram
+ * MILLE DCMS — AI.gs (v1.8.0) — Penyedia AI multi-penyedia + "Isi dengan AI" + Tanya AI + asisten WA & Telegram
  * ---------------------------------------------------------------------
  * Pola skill setup-ai-api, disesuaikan dengan mesin DB aplikasi ini
  * (tabel Pengaturan_AI berkunci kolom `id`, tulis lewat kunci_/CC.handle).
@@ -457,7 +457,7 @@ function aiDaftarAksi_() {
   CC.A['ai.uji'] = { roles: O, fn: apiAiUji_ };
   CC.A['ai.isi'] = { roles: AI_PERAN_ISI, fn: apiAiIsi_ };
   CC.A['ai.templateWA'] = { roles: ['owner', 'admin'], fn: apiAiTemplateWA_ };
-  CC.A['ai.tanya'] = { roles: ['owner', 'dokter', 'perawat', 'admin'], fn: apiAiTanya_ };   // v1.5.0
+  CC.A['ai.tanya'] = { roles: ['owner', 'dokter', 'perawat', 'admin', 'bendahara'], fn: apiAiTanya_ };   // v1.5.0, bendahara v1.8.0
 }
 /** Pemicu berkala (opsional): salin statistik pemakaian dari Properties ke sheet. */
 function aiFlushPemakaian_() {

@@ -16,7 +16,7 @@
   function jam(w) { w = String(w || ''); var t = w.slice(0, 10), j = w.slice(11, 16); return t === F.hariIni() ? j : F.tglPendek(t) + ' ' + j; }
   function badgeStatus(s) {
     s = String(s || '');
-    var kls = /^Gagal/.test(s) ? 'merah' : /Terkirim|Dibalas/.test(s) ? 'hijau' : /Antri|Diproses/.test(s) ? 'kuning' : /Diteruskan/.test(s) ? 'biru' : 'lama';
+    var kls = /^Gagal/.test(s) ? 'merah' : /Terkirim|Dibalas|Dijawab/.test(s) ? 'hijau' : /Antri|Diproses|Menunggu/.test(s) ? 'kuning' : /Diteruskan/.test(s) ? 'biru' : 'lama';
     return s ? '<span class="badge ' + kls + '">' + esc(s) + '</span>' : '';
   }
   function badgeResv(s) { return '<span class="badge ' + (s === MENUNGGU ? 'kuning' : s === 'Dikonfirmasi' ? 'hijau' : 'lama') + '">' + esc(s) + '</span>'; }

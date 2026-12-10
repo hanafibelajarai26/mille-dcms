@@ -465,3 +465,15 @@ input[type=search]:-webkit-autofill, input[data-cari]:-webkit-autofill, #acP:-we
 .ig-mode-op input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--primary); }
 .ig-mode-op > span { display: grid; gap: 2px; min-width: 0; }
 .ig-mode-op.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); }
+
+/* v1.8.0: modul Bendahara */
+.bdh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.bdh-kotak { display: grid; gap: 4px; min-width: 0; }
+.bdh-kotak b { font-size: clamp(16px, 1.3vw, 20px); white-space: nowrap; overflow-wrap: normal; }
+.bdh-kotak { overflow: hidden; } 
+.bdh-kotak.hijau b { color: #15803d; } .bdh-kotak.merah b { color: #b91c1c; } .bdh-kotak.biru b { color: var(--primary); }
+[data-tema="gelap"] .bdh-kotak.hijau b { color: #86efac; } [data-tema="gelap"] .bdh-kotak.merah b { color: #fca5a5; } [data-tema="gelap"] .bdh-kotak.biru b { color: var(--text); }
+.bdh-dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.bdh-per { gap: 8px; } .bdh-besar { font-size: 18px; }
+.bdh-in { width: 80px; } #bdhAturan .in.num { min-width: 120px; }
+.ig-instruksi { min-height: 96px; font-size: 16px; }

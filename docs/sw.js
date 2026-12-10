@@ -3,11 +3,11 @@
  * - Navigasi: jaringan dulu, cadangan index.html dari cache (offline).
  * - API Google Apps Script TIDAK PERNAH di-cache.
  * Naikkan VERSI setiap rilis (otomatis lewat tools/build.js). */
-const VERSI = '1.7.0';
+const VERSI = '1.8.0';
 const CACHE = 'mdcms-' + VERSI;
 const ASET = [
   './', './index.html', './manifest.json', './css/app.css',
-  './js/config.js', './js/ikon.js', './js/logika.js', './js/inti.js', './js/shell.js', './js/halaman.js', './js/halaman2.js', './js/halaman3.js', './js/ai-setup.js', './js/integrasi.js', './js/tanya.js', './js/inbox.js',
+  './js/config.js', './js/ikon.js', './js/logika.js', './js/inti.js', './js/shell.js', './js/halaman.js', './js/halaman2.js', './js/halaman3.js', './js/ai-setup.js', './js/integrasi.js', './js/tanya.js', './js/inbox.js', './js/bendahara.js',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 

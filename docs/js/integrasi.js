@@ -150,6 +150,12 @@
       lanjut.then(function (y) { if (y) UI.kirim(b, null, function () { return T('integrasi.waAi', { webhookBaru: true }); }).then(function () { UI.toast('Alamat webhook dibuat. Salin lalu tempel di dashboard Fonnte.'); Router.muatUlang(); }).catch(function () { }); });
     });
     ctx.on('change', '[name="wa_mode"]', function (e, b) { tandaiMode($('#igWaAi', el), b); });
+    ctx.on('change', '[name="ai_gaya"]', function (e, b) { tandaiMode($('#igGaya', el), b); });
+    ctx.on('input', '#igIns', function (e, i) { var n = $('#igInsJml', el); if (n) n.textContent = i.value.length; });
+    ctx.on('click', '#igGayaSimpan', function (e, b) {
+      var f = $('#igGaya', el), g = f.querySelector('[name="ai_gaya"]:checked');
+      UI.kirim(b, f, function () { return T('integrasi.gaya', { gaya: g ? g.value : 'sopan', instruksi: f.querySelector('[name="ai_instruksi"]').value }); }).then(function (r) { UI.toast('Gaya bahasa AI: ' + r.label + '.'); Router.muatUlang(); }).catch(function () { });
+    });
     ctx.on('click', '#igWaAiSimpan', function (e, b) {
       var f = $('#igWaAi', el), hari = [];
       for (var i = 0; i < 7; i++) { var c = f.querySelector('[name="hari_' + i + '"]'); if (c && c.checked) hari.push(i); }
@@ -192,6 +198,10 @@
     ['notifikasi', 'Notifikasi saja (AI mati)', 'Semua pesan masuk ke Inbox WA dan diteruskan ke staf. Tidak ada balasan otomatis.'],
     ['ai', 'Chat dengan AI (selalu)', 'AI membalas setiap saat, termasuk di jam shift. Staf tetap bisa menekan <b>Ambil alih</b>.'],
     ['campuran', 'Campuran (disarankan)', 'Di jam Shift 1 / Shift 2 pesan diteruskan ke staf; di luar jam itu AI yang membalas.']];
+  var GAYA_OP = [                                                                   // v1.8.0
+    ['sopan', 'Sopan (bawaan)', 'Ramah dan sopan. Contoh: "Halo Kak, klinik buka Senin–Sabtu pukul 09.00–21.00."'],
+    ['hangat', 'Santai & hangat', 'Seperti ngobrol dengan teman, boleh emoji. Contoh: "Halo Kak! Kita buka Senin–Sabtu jam 9 pagi sampai 9 malam ya 😊"'],
+    ['formal', 'Formal', 'Bahasa baku tanpa emoji. Contoh: "Selamat siang, Bapak/Ibu. Klinik kami buka Senin–Sabtu pukul 09.00–21.00."']];
   var TG_MODE_OP = [
     ['perintah', 'Perintah saja (bawaan)', 'Bot hanya untuk tim klinik yang terdaftar (isi rekam medis / pasien baru). Chat lain hanya dibalas Chat ID-nya.'],
     ['ai', 'Chat dengan AI', 'Pasien bisa chat dengan bot; AI dari tab AI yang membalas setiap saat, termasuk di jam shift.'],
@@ -217,7 +227,14 @@
       '<div class="field"><label>Hari kerja staf (jam shift berlaku di hari ini)</label><div class="baris wrap">' + NH.map(function (n, i) { return '<label class="chip" style="cursor:pointer"><input type="checkbox" name="hari_' + i + '"' + ((a.hari || []).indexOf(i) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '</div>' +
       '<div class="bantu">Jam shift: Shift 1 ' + esc(sh.shift_1 || '-') + ', Shift 2 ' + esc(sh.shift_2 || '-') + ' (ubah di Profil Klinik). Pada mode Campuran, di hari yang tidak dicentang AI membalas sepanjang hari.</div></div>' +
       '<div class="banner biru">' + ik('clock') + '<span>Sekarang ' + esc((sh.hari || '') + ' ' + (sh.jam || '')) + ' WIB: ' + (mode === 'notifikasi' ? (sh.dalam ? '<b>' + esc(sh.shift) + '</b>' : '<b>di luar jam shift</b>') + ', AI mati: pesan diteruskan ke staf.' : mode === 'ai' ? (sh.dalam ? esc(sh.shift) : 'di luar jam shift') + ', <b>AI membalas</b> (mode selalu).' : sh.dalam ? '<b>' + esc(sh.shift) + '</b>, pesan diteruskan ke staf.' : '<b>di luar jam shift</b>, AI membalas.') + '</span></div>' +
-      '<div class="baris" style="justify-content:flex-end"><a class="btn ghost kecil" href="#/inbox">' + ik('smartphone', 'k') + 'Buka Inbox WA</a><button class="btn" id="igWaAiSimpan">' + ik('check') + 'Simpan</button></div></form>';
+      '<div class="baris" style="justify-content:flex-end"><a class="btn ghost kecil" href="#/inbox">' + ik('smartphone', 'k') + 'Buka Inbox WA</a><button class="btn" id="igWaAiSimpan">' + ik('check') + 'Simpan</button></div></form>' +
+      // v1.8.0: gaya bahasa & instruksi tambahan (dipakai WA dan Telegram)
+      '<form class="kartu tumpuk" id="igGaya" onsubmit="return false"><div class="kartu-head"><h2>' + ik('sparkles') + ' Gaya bahasa & instruksi AI</h2><span class="muted kecil">Berlaku untuk WhatsApp & Telegram</span></div>' +
+      '<div class="muted kecil">Mengatur cara AI menyapa pasien di WhatsApp dan bot Telegram. Instruksi tambahan juga dipakai Tanya AI (di aplikasi dan di Telegram tim). Aturan keamanan tetap berlaku di semua gaya: AI tidak mengarang harga atau jadwal, tidak membuka data pasien, dan mengarahkan keadaan darurat ke IGD.</div>' +
+      '<div class="lbl">Gaya bahasa</div>' + pilihMode('ai_gaya', GAYA_OP, a.gaya || 'sopan') +
+      '<div class="field"><label for="igIns">Konteks / instruksi tambahan untuk AI</label><textarea class="in ig-instruksi" id="igIns" name="ai_instruksi" maxlength="1000" placeholder="mis. Parkir motor gratis di depan klinik. Promo scaling Rp 150.000 sampai 31 Desember. Akhiri jawaban dengan menawarkan reservasi.">' + esc(a.instruksi || '') + '</textarea>' +
+      '<div class="bantu"><span id="igInsJml">' + String(a.instruksi || '').length + '</span>/1000 karakter. Tulis fakta atau kebiasaan klinik yang perlu diketahui AI.</div></div>' +
+      '<div class="baris" style="justify-content:flex-end"><button type="button" class="btn" id="igGayaSimpan">' + ik('check') + 'Simpan gaya bahasa</button></div></form>';
   }
 
   /* ---------- 3a. AI ---------- */
@@ -266,7 +283,7 @@
       '<form class="form-grid dua" id="igTgForm" onsubmit="return false"><div class="field" data-f="chat_id"><label>Chat ID</label><input class="in mono" name="chat_id" inputmode="numeric" placeholder="mis. 123456789"></div>' +
       '<div class="field" data-f="pengguna_id"><label>Akun di aplikasi</label><select class="in" name="pengguna_id"><option value="">Pilih akun</option>' + d.google.akun.filter(function (a) { return a.aktif; }).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.nama + ' — ' + a.label_peran) + '</option>'; }).join('') + '</select></div></form>' +
       '<div class="baris" style="justify-content:flex-end"><button class="btn kecil" id="igTgTambah">' + ik('plus', 'k') + 'Daftarkan chat</button></div>' +
-      '<div class="banner biru">' + ik('info') + '<span><b>Apa yang bisa dilakukan lewat bot:</b> dokter mengirim catatan perawatan → tersimpan sebagai Rekam Medis Baru (tagihan & stok ikut seperti di aplikasi). Owner/perawat → Riwayat Lama. Owner/Admin/dokter dapat mendaftarkan pasien baru. Foto catatan juga bisa dikirim. Setiap data tampil dulu dan baru tersimpan setelah tombol <b>✅ Simpan</b> ditekan.</span></div></section></div>';
+      '<div class="banner biru">' + ik('info') + '<span><b>Apa yang bisa dilakukan lewat bot:</b> dokter mengirim catatan perawatan → tersimpan sebagai Rekam Medis Baru (tagihan & stok ikut seperti di aplikasi). Owner/perawat → Riwayat Lama. Owner/Admin/dokter dapat mendaftarkan pasien baru. Foto catatan juga bisa dikirim. Setiap data tampil dulu dan baru tersimpan setelah tombol <b>✅ Simpan</b> ditekan. Semua tim terdaftar (owner, dokter, perawat, admin, bendahara) juga bisa <b>tanya jawab dengan AI</b>: ketik <span class="mono">/tanya</span> lalu pertanyaannya, atau langsung bertanya.</span></div></section></div>';
     ctx.on('change', '[name="tg_mode"]', function (e, b) { tandaiMode($('#igTgMode', el), b); });
     ctx.on('click', '#igTgModeSimpan', function (e, b) {
       var md = $('#igTgMode', el).querySelector('[name="tg_mode"]:checked');

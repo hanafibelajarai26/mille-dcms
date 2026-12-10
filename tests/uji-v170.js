@@ -187,7 +187,7 @@ cek('inbox.list memuat mode WA & Telegram', (L = S.post('inbox.list', {}, TA).da
 console.log('\n# 9. Demo & versi');
 const ctxL = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../shared/logika.js', 'utf8') + ';this.CC=CC;', ctxL);
 const CCx = ctxL.CC;
-cek('versi logika 1.7.0', CCx.VERSI === '1.7.0');
+cek('versi logika ≥ 1.7.0', /^1\.([7-9]|\d{2})\./.test(CCx.VERSI));
 cek('idKontak menerima tg:<angka> & menormalkan nomor WA', CCx.idKontak('tg:777001') === 'tg:777001' && CCx.idKontak('tg:-100') === 'tg:-100' && CCx.idKontak('0812-3456-7890') === '6281234567890' && CCx.idKontak('tg:abc') === '');
 cek('kanalDari', CCx.kanalDari('tg:1') === 'telegram' && CCx.kanalDari('628123') === 'wa');
 const fs = require('fs'), path = require('path');

@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.7.0';
+var APP_VERSION = '1.8.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */
@@ -323,6 +323,7 @@ function hangatkan_(lingkup) {
 function pemicuHangat() {
   try { notifHarianWA_(); } catch (e) { console.error('Notifikasi harian WA: ' + e); }
   try { kirimAntreanWA_(); } catch (e) { console.error('Antrean WA: ' + e); }
+  try { cekTungguWA_(); } catch (e) { console.error('Tunggu staf WA: ' + e); }      // v1.8.0
   if (prop_('KEEP_WARM', 'on') !== 'off') hangatkan_('tick');
 }
 

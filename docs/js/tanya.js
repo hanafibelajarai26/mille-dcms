@@ -92,7 +92,7 @@
   /* Mode Demo: jawaban dari panduan bawaan (tanpa AI sungguhan) */
   function pasangDemo() {
     if (!W.CC || !CC.A || CC.A['ai.tanya']) return;
-    CC.A['ai.tanya'] = { roles: ['owner', 'dokter', 'perawat', 'admin'], fn: function (c, d) {
+    CC.A['ai.tanya'] = { roles: ['owner', 'dokter', 'perawat', 'admin', 'bendahara'], fn: function (c, d) {
       var p = String(d.pesan || '').trim(); if (p.length < 2) { var e = new Error('Tulis pertanyaannya dulu.'); e.code = 'VALIDATION'; throw e; }
       return { jawab: CC.tanyaCadangan(p), penyedia: 'Demo (panduan bawaan)', model: '' };
     } };

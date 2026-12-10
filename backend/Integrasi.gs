@@ -1,5 +1,5 @@
 /* =====================================================================
- * MILLE DCMS — Integrasi.gs (v1.3.0, + v1.6.0 webhook WA masuk, v1.7.0 chat pasien Telegram)
+ * MILLE DCMS — Integrasi.gs (v1.3.0, + v1.6.0 webhook WA masuk, v1.7.0 chat pasien Telegram, v1.8.0 tanya AI tim + tunggu staf WA)
  * ---------------------------------------------------------------------
  * Bagian server dari menu Integrasi:
  *  1. Login Google  — verifikasi ID token Google Identity Services.
@@ -110,7 +110,7 @@ function apiTgPasang_(ctx, d) {
   var me = tg_('getMe', {});
   var rahasia = acak_(40, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789');
   tg_('setWebhook', { url: url + '?tg=' + rahasia, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true, max_connections: 5 });
-  try { tg_('setMyCommands', { commands: [{ command: 'bantuan', description: 'Bantuan' }, { command: 'chatid', description: 'Lihat Chat ID (untuk staf klinik)' }, { command: 'batal', description: 'Batalkan data yang belum disimpan' }] }); } catch (e) { }
+  try { tg_('setMyCommands', { commands: [{ command: 'bantuan', description: 'Bantuan' }, { command: 'tanya', description: 'Tanya AI (tim klinik)' }, { command: 'chatid', description: 'Lihat Chat ID (untuk staf klinik)' }, { command: 'batal', description: 'Batalkan data yang belum disimpan' }] }); } catch (e) { }
   setRahasia_('TELEGRAM_WEBHOOK_SECRET', rahasia);
   setRahasia_('TELEGRAM_BOT_NAMA', me.username || '');
   return { bot: me.username || '', pesan: 'Bot @' + (me.username || '?') + ' tersambung. Kirim /start ke bot untuk melihat Chat ID Anda.' };
@@ -146,7 +146,7 @@ var TG_BANTUAN = '<b>Isi data klinik lewat Telegram</b>\n' +
   'Kirim catatan bebas (atau foto catatan + keterangan). AI akan merapikannya, lalu Anda tekan <b>✅ Simpan</b>.\n\n' +
   '<b>Rekam medis</b> — sebut No. RM atau nama pasien:\n<i>RM-000012 Budi, keluhan gigi 36 ngilu minum dingin. Karies dentin 36. Tumpatan komposit.</i>\n\n' +
   '<b>Pasien baru</b>:\n<i>Pasien baru Siti Aminah, P, lahir 12-03-1990, WA 0812 3456 7890, alamat Jl. Melati 5, alergi penisilin.</i>\n\n' +
-  'Akun dokter menyimpan Rekam Medis Baru (tagihan & stok ikut seperti di aplikasi). Owner/perawat menyimpan sebagai Riwayat Lama. /batal membatalkan data yang belum disimpan.';
+  'Akun dokter menyimpan Rekam Medis Baru (tagihan & stok ikut seperti di aplikasi). Owner/perawat menyimpan sebagai Riwayat Lama. /batal membatalkan data yang belum disimpan.\n\n<b>Tanya AI</b>: ketik <i>/tanya pertanyaan</i>, atau langsung tanyakan (mis. cara membatalkan tagihan).';
 
 function tgPesan_(m) {
   var chat = m.chat && m.chat.id, teks = String(m.text || m.caption || '').trim();
@@ -165,11 +165,13 @@ function tgPesan_(m) {
     catch (e) { tgKirim_(chat, 'Foto tidak dapat diambil. Coba kirim ulang.'); return; }
   }
   if (!teks && !gambar) { tgKirim_(chat, TG_BANTUAN); return; }
+  if (/^\/tanya\b/i.test(teks) || /^\?/.test(teks)) { tgTanya_(chat, akun, teks.replace(/^(\/tanya\b|\?)\s*/i, '')); return; }   // v1.8.0
   try { tg_('sendChatAction', { chat_id: chat, action: 'typing' }); } catch (e) { }
   var h;
   try { h = aiIsiData_({ teks: teks, gambar: gambar, mime: mime, jenis: 'auto' }); }
   catch (e) { tgKirim_(chat, '⚠️ ' + h_(e.message)); return; }
-  var siap = h.jenis === 'pasien' ? tgSiapPasien_(akun, h) : h.jenis === 'rm' ? tgSiapRM_(akun, h) : { galat: 'Catatan ini belum dikenali sebagai rekam medis atau pasien baru. Ketik /bantuan untuk contoh.' };
+  if (h.jenis !== 'pasien' && h.jenis !== 'rm') { tgTanya_(chat, akun, teks); return; }        // v1.8.0: bukan data → dijawab AI
+  var siap = h.jenis === 'pasien' ? tgSiapPasien_(akun, h) : tgSiapRM_(akun, h);
   if (siap.galat) { tgKirim_(chat, siap.galat); return; }
   var kode = acak_(10), c = CacheService.getScriptCache();
   c.put('tgp_' + kode, JSON.stringify({ chat: String(chat), akun: akun.id, aksi: siap.aksi, data: siap.data }), 1800);
@@ -260,7 +262,7 @@ function waWebhook_(e) {
     pasangEnv_();
     var r = kunci_(function () { return CC.waMasuk({ nomor: pengirim, nama: d.name || d.pushname || '', pesan: teks }); });
     if (r.aksi === 'abaikan') return keluar;
-    if (r.aksi === 'diam') { waNotifStaf_(r, teks); return keluar; }
+    if (r.aksi === 'diam' || r.aksi === 'tunggu') { waNotifStaf_(r, teks); return keluar; }   // v1.8.0: tunggu = AI menjawab bila staf diam 5 menit
     var hasil = null;
     if (r.aksi === 'ai') { try { hasil = aiBalasWA_(r.nomor); } catch (x) { console.error('AI WA: ' + x.message); } }
     var out = kunci_(function () { return CC.waAiTerapkan(r.nomor, hasil, r); });
@@ -304,6 +306,40 @@ function tgDariTeksWA_(t) {
 function tgKirimKontak_(id, teks) {
   try { tg_('sendMessage', { chat_id: String(id).replace(/^tg:/, ''), text: tgDariTeksWA_(teks), parse_mode: 'HTML', disable_web_page_preview: true }); return { ok: true, ket: '' }; }
   catch (e) { return { ok: false, ket: e.message }; }
+}
+
+/** v1.8.0: tim klinik (owner, dokter, perawat, admin, bendahara) tanya jawab dengan AI lewat bot.
+ *  Konteks sama dengan menu Tanya AI (sesuai peran, tanpa nama pasien). Maks. 20 pertanyaan / 10 menit / chat. */
+function tgTanya_(chat, akun, pesan) {
+  var p = String(pesan || '').trim();
+  if (p.length < 2) { tgKirim_(chat, 'Tulis pertanyaannya, mis. <i>/tanya cara membatalkan tagihan?</i> Pertanyaan biasa tanpa /tanya juga bisa.'); return; }
+  var c = CacheService.getScriptCache(), k = 'tgtanya_' + chat, n = +(c.get(k) || 0);
+  if (n >= 20) { tgKirim_(chat, 'Terlalu banyak pertanyaan dalam 10 menit. Tunggu sebentar lalu coba lagi.'); return; }
+  c.put(k, String(n + 1), 600);
+  try { tg_('sendChatAction', { chat_id: chat, action: 'typing' }); } catch (e) { }
+  var u = { r: akun.peran, n: akun.nama, u: String(akun.username || ''), f: akun.ref_id || '' }, h;
+  try { h = aiJalankan_(CC.tanyaPrompt(u, aiTeks_(p, 1500), []), { json: false, maxToken: 1200 }); }
+  catch (e) { tgKirim_(chat, '⚠️ ' + h_(e.message)); return; }
+  var jawab = String(h.teks || '').trim() || 'AI tidak memberi jawaban. Coba ulangi pertanyaannya.';
+  tgKirim_(chat, h_(aiPotong_(jawab, 3500)));
+}
+
+/** v1.8.0: dipanggil pemicuHangat (tiap 5 menit). Chat WA mode Campuran di jam shift yang 5 menit tidak dibalas staf → dijawab AI. */
+function cekTungguWA_() {
+  pasangEnv_();
+  var daftar = kunci_(function () { return CC.waTungguCek(); }) || [];
+  daftar.forEach(function (r) {
+    var hasil = null;
+    try { hasil = aiBalasWA_(r.nomor); } catch (x) { console.error('AI tunggu staf: ' + x.message); }
+    var out = kunci_(function () { return CC.waAiTerapkan(r.nomor, hasil, r); });
+    if (out.kirim && out.pesan_id) {
+      var s = { code: 0, j: {} };
+      try { s = fonnte_('send', { target: r.nomor, message: out.teks, countryCode: '62' }); } catch (x) { s.j = { reason: x.message }; }
+      var ok = s.code === 200 && !!s.j.status;
+      kunci_(function () { CC.waTandaiKirim(out.pesan_id, ok, ok ? '' : (s.j.reason || s.j.detail || ('HTTP ' + s.code))); });
+    }
+  });
+  return daftar.length;
 }
 
 /** Beri tahu staf (Telegram, bila bot tersambung) — maks. 1x per nomor per 30 menit. */

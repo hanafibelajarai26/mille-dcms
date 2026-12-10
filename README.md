@@ -1,4 +1,4 @@
-# Mille Dental Care Management System (MDCMS) v1.7.0
+# Mille Dental Care Management System (MDCMS) v1.8.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
@@ -6,6 +6,8 @@ inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v1.8.0: gaya bahasa & instruksi tambahan AI, Tanya AI lewat Telegram untuk tim, AI menjawab WA bila staf diam 5 menit (Campuran),
+peran & menu **Bendahara** (pendapatan, pengeluaran, gaji staf, jasa dokter).
 v1.7.0: pilihan mode balasan WhatsApp (notifikasi saja / AI selalu / campuran) dan mode bot Telegram (perintah saja / chat AI / campuran);
 chat pasien di Telegram masuk **Inbox WA** dengan tombol Ambil alih.
 v1.6.0: WhatsApp masuk lewat webhook Fonnte, asisten AI di luar jam shift, menu **Inbox WA**, dan perbaikan Tanya AI di HP.
@@ -152,6 +154,28 @@ lalu Deploy → Manage deployments → Edit → **New version**. Unggah ulang fo
 
 Upgrade dari v1.4.0: tempel ulang 6 berkas backend (berubah: `Logika.gs`, `AI.gs`), Deploy → Manage deployments → Edit → **New version**.
 Tidak ada kolom/tab baru (`sinkronSkema` tidak wajib). Unggah ulang folder `docs/` (berkas baru `docs/js/tanya.js`), pertahankan `docs/js/config.js` lama.
+
+## Pembaruan v1.8.0 (gaya bahasa AI, Tanya AI di Telegram, tunggu staf 5 menit, modul Bendahara)
+
+1. **Gaya bahasa AI** (Integrasi → WhatsApp → kartu *Gaya bahasa & instruksi AI*, `Pengaturan.ai_gaya`): *Sopan* (bawaan, sama seperti
+   sebelumnya) · *Santai & hangat* · *Formal*. Berlaku untuk balasan AI ke pasien di WhatsApp dan bot Telegram. Aturan keamanan tetap
+   (tidak mengarang harga/jadwal, tidak membuka data pasien, darurat → IGD).
+2. **Instruksi tambahan untuk AI** (`Pengaturan.ai_instruksi`, maks. 1.000 karakter): ditambahkan ke prompt WA/Telegram dan Tanya AI,
+   diikuti hanya bila tidak bertentangan dengan aturan keamanan.
+3. **Tanya AI lewat Telegram** untuk semua chat tim terdaftar (owner, dokter, perawat, admin, bendahara): `/tanya <pertanyaan>`,
+   `?<pertanyaan>`, atau pertanyaan biasa yang bukan data pasien/rekam medis. Batas 20 pertanyaan per 10 menit per chat.
+4. **WA Campuran: tunggu staf 5 menit.** Di jam shift pesan berstatus *Menunggu staf*; pemicu 5 menit (`pemicuHangat` → `cekTungguWA_`)
+   menyerahkan ke AI bila 5 menit tanpa balasan staf. Batal bila staf membalas atau menekan Ambil alih. Jeda nyata 5–10 menit
+   (pemicu berjalan tiap 5 menit). Telegram Campuran tidak berubah.
+5. **Peran & modul Bendahara** (menu *Bendahara*, hanya Owner & Bendahara, dicek di server): ringkasan pendapatan (pembayaran diterima,
+   tanpa yang Batal), pengeluaran (kategori bebas), gaji staf, jasa dokter = (tarif − biaya lab) × persen per tindakan (bawaan 40%,
+   bisa diubah per tindakan di *Aturan jasa*), dan laba bersih per bulan. Tab baru `Gaji_Bayar`. Bendahara hanya bisa melihat modul
+   umum (Overview, Jadwal, Pasien, Inventaris) tanpa mengubahnya; Kasir, Laporan, Rekam Medis tidak tampil.
+
+**Upgrade dari v1.7.0:** tempel ulang 6 berkas backend → jalankan **`sinkronSkema`** sekali (membuat tab `Gaji_Bayar`) → Deploy →
+Manage deployments → Edit → **New version**. Unggah ulang folder `docs/` (pertahankan `docs/js/config.js`). Lalu pilih gaya bahasa di
+Integrasi → WhatsApp, buat akun peran *Bendahara* di Tim Klinik, dan (opsional) Integrasi → Telegram → *Sambungkan ulang* agar menu
+bot memuat `/tanya`.
 
 ## Pembaruan v1.7.0 (mode WhatsApp & mode bot Telegram)
 

@@ -75,7 +75,7 @@ cek('dalam shift: AI tidak membalas & tidak ada WA keluar', TERKIRIM.length === 
 let L = S.post('inbox.list', {}, TA).data;
 cek('kontak muncul di inbox dengan 1 belum dibaca', L.kontak.length === 1 && L.kontak[0].belum === 1, L.kontak);
 cek('kontak otomatis dikenali sebagai pasien Budi (hanya baca)', L.kontak[0].pasien && L.kontak[0].pasien.id === budi.id);
-cek('status pesan "Diteruskan ke staf"', S.post('inbox.chat', { nomor: '6281299990001' }, TA).data.pesan[0].status === 'Diteruskan ke staf');
+cek('status pesan diteruskan ke staf (v1.8.0: "Menunggu staf" 5 menit di mode Campuran)', /^(Diteruskan ke staf|Menunggu staf)$/.test(S.post('inbox.chat', { nomor: '6281299990001' }, TA).data.pesan[0].status));
 cek('membuka chat menandai sudah dibaca', S.post('inbox.notif', {}, TA).data.belum === 0);
 cek('statusShift: dalam shift', S.post('inbox.list', {}, TA).data.status.shift.dalam === true);
 wa({ device: '6281200000000', sender: '6281299990001', message: 'Halo, jam buka hari ini?', name: 'Budi', inboxid: 'S1', timestamp: '1' }, R());
