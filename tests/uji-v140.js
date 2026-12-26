@@ -60,6 +60,7 @@ const j3 = S.post('jadwal.simpan', { data: { pasien_id: p3.id, dokter_id: dok.id
 cek('notif kasir awal kosong', S.post('kasir.notif', {}, TA).data.jumlah === 0);
 cek('dokter tidak bisa membaca notif kasir', S.post('kasir.notif', {}, TD).error.code === 'FORBIDDEN');
 // RM tanpa jadwal_id (dari profil pasien) → tetap mengaitkan jadwal hari ini & pindah ke Menunggu Kasir
+S.post('master.simpan', { tabel: 'tindakan', data: { id: 'TDK-TAMBAL', nama: 'Tambal komposit', kategori_id: 'KAT-KONS', tarif: 400000, perlu_dp: true, dp: 100000 } }, T);   // v2.0.0: DP hanya untuk perawatan bertanda
 const rm1 = S.post('rm.simpan', { data: { pasien_id: p1.id, jenis: 'Baru', diagnosa: 'Karies', tindakan_kode: ['TDK-TAMBAL'], gigi: '36' } }, TD).data;
 cek('RM diisi dokter → jadwal Terjadwal pindah ke Menunggu Kasir', baris('Jadwal', j1.id)[kol('Jadwal', 'status')] === 'Menunggu Kasir');
 cek('tagihan RM terhubung ke jadwal', baris('Tagihan', rm1.tagihan_id)[kol('Tagihan', 'jadwal_id')] === j1.id);
@@ -83,21 +84,24 @@ cek('notif "bayar" aktif bawaan v1.4.0', S.post('integrasi.status', {}, T).data.
 cek('metode.list memberi tahu mode kwitansi WA (semi)', S.post('metode.list', {}, TA).data.wa_kwitansi === 'semi');
 r = S.post('kasir.bayar', { tagihan_id: rm1.tagihan_id, metode: 'Tunai', nominal: 100000, app_url: 'https://klinik.github.io/mille-dcms/' }, TA);
 const by1 = ok(r, 'bayar sebagian');
-cek('bayar sebagian → jadwal tetap Menunggu Kasir', baris('Jadwal', j1.id)[kol('Jadwal', 'status')] === 'Menunggu Kasir');
-const teks1 = decodeURIComponent((by1.wa || {}).url || '');
-cek('mode semi → tautan wa.me berisi kwitansi', by1.wa && by1.wa.mode === 'semi' && teks1.indexOf(by1.no_kwitansi) >= 0 && /Sisa tagihan/.test(teks1) && /Tambal|tambal/i.test(teks1), by1.wa);
+cek('v2.0.0: DP dibayar → kunjungan Selesai', baris('Jadwal', j1.id)[kol('Jadwal', 'status')] === 'Selesai');
+const teks1 = (by1.wa || {}).pesan || '';
+cek('mode semi → pesan kwitansi siap kirim', by1.wa && by1.wa.mode === 'semi' && teks1.indexOf(by1.no_kwitansi) >= 0 && /Sisa pelunasan/.test(teks1) && /Tambal|tambal/i.test(teks1), by1.wa);
 cek('tautan cek keaslian memakai URL aplikasi', teks1.indexOf('https://klinik.github.io/mille-dcms/#/cek-kwitansi?no=') >= 0);
 cek('URL aplikasi disimpan di Pengaturan', S.sheets.Pengaturan.data.some(x => x[0] === 'app_url' && x[1] === 'https://klinik.github.io/mille-dcms/'));
+cek('v2.0.0: belum ada log sebelum kasir menekan Kirim', !S.sheets.Log_WA.data.some(x => x[3] === 'bayar'));
+const kr = ok(S.post('kasir.kirimWA', { id: by1.id, app_url: 'https://klinik.github.io/mille-dcms/' }, TA), 'kirim kwitansi lewat WhatsApp');
+cek('tautan wa.me', /^https:\/\/wa\.me\/62/.test(kr.url));
 cek('dicatat di Log WA (Semi)', S.sheets.Log_WA.data.some(x => x[3] === 'bayar' && x[4] === 'Semi' && x[7].indexOf(by1.no_kwitansi) >= 0));
 const by2 = ok(S.post('kasir.bayar', { tagihan_id: rm1.tagihan_id, metode: 'Tunai' }, TA), 'pelunasan');
 cek('lunas → jadwal pindah ke Selesai', baris('Jadwal', j1.id)[kol('Jadwal', 'status')] === 'Selesai');
-cek('kwitansi pelunasan berstatus LUNAS', /Status: LUNAS/.test(decodeURIComponent(by2.wa.url)));
+cek('kwitansi pelunasan berstatus LUNAS', /Status: LUNAS/.test(by2.wa.pesan));
 cek('notif kasir kembali 0', S.post('kasir.notif', {}, TA).data.jumlah === 0);
 // pasien tanpa WA → alasan, tidak gagal
 const rm3 = S.post('rm.simpan', { data: { pasien_id: p3.id, jenis: 'Baru', diagnosa: 'Karies', tindakan_kode: ['TDK-TAMBAL'] } }, TD).data;
 cek('RM p3 → jadwal Menunggu Kasir', baris('Jadwal', j3.id)[kol('Jadwal', 'status')] === 'Menunggu Kasir');
 const by3 = ok(S.post('kasir.bayar', { tagihan_id: rm3.tagihan_id, metode: 'Tunai' }, TA), 'bayar pasien tanpa WA tetap berhasil');
-cek('pasien tanpa WA → alasan, tanpa tautan', by3.wa && !by3.wa.url && /belum ada/.test(by3.wa.alasan));
+cek('pasien tanpa WA → nomor kosong, kwitansi tetap ada', by3.wa && !by3.wa.nomor && by3.kwitansi.no === by3.no_kwitansi);
 // tagihan manual tanpa jadwal → melunasi kartu Menunggu Kasir pasien
 const j4 = S.post('jadwal.simpan', { data: { pasien_id: p2.id, dokter_id: dok.id, tanggal: hariIni, jam: '13:00', jenis: 'Konsultasi' } }, TA).data;
 S.post('jadwal.status', { id: j4.id, status: 'Menunggu Kasir' }, TA);
@@ -115,10 +119,10 @@ const by5 = ok(S.post('kasir.bayar', { tagihan_id: rm5.tagihan_id, metode: 'Tuna
 cek('mode otomatis → kwitansi masuk antrean Fonnte', by5.wa && by5.wa.mode === 'otomatis' && by5.wa.antre && S.sheets.Log_WA.data.some(x => x[3] === 'bayar' && x[5] === 'Antri' && x[7].indexOf(by5.no_kwitansi) >= 0));
 cek('template lama v1.3.0 otomatis diganti versi kwitansi', S.sheets.Log_WA.data.filter(x => x[3] === 'bayar').every(x => /KWITANSI/.test(x[7])));
 // owner mematikan → tidak dikirim
-S.post('integrasi.waNotif', { notif: { aktif: { h1: true, kontrol: true, cicilan_h3: true, cicilan_h0: true, tunggakan: true, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_cicilan: 3, kirim_harian: false, jam_kirim: 8 } }, T);
+S.post('integrasi.waNotif', { notif: { aktif: { h1: true, kontrol: true, pelunasan: true, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_pelunasan: 14, kirim_harian: false, jam_kirim: 8 } }, T);
 const rm6 = S.post('rm.simpan', { data: { pasien_id: p1.id, jenis: 'Baru', diagnosa: 'Karies', tindakan_kode: ['TDK-TAMBAL'] } }, TD).data;
 const by6 = S.post('kasir.bayar', { tagihan_id: rm6.tagihan_id, metode: 'Tunai' }, TA).data;
-cek('setelah owner mematikan → kwitansi WA tidak dikirim', by6 && !by6.wa && !S.sheets.Log_WA.data.some(x => x[7].indexOf(by6.no_kwitansi) >= 0));
+cek('setelah owner mematikan → kwitansi WA tidak dikirim', by6 && !by6.wa.antre && !S.sheets.Log_WA.data.some(x => x[7].indexOf(by6.no_kwitansi) >= 0));
 
 console.log('\n# 6. Rencana tindakan dihapus dari form jadwal');
 const j7 = S.post('jadwal.simpan', { data: { pasien_id: p2.id, dokter_id: dok.id, tanggal: hariIni, jam: '15:00', jenis: 'Konsultasi' } }, TA).data;

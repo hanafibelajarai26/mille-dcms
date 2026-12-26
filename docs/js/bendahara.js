@@ -155,9 +155,10 @@
 
   Router.daftar('bendahara', {
     judul: 'Bendahara',
+    muat: function () { var h = W.HST.bendahara || {}; return [[AKSI[h.tab] || AKSI.ringkas, { periode: /^\d{4}-\d{2}$/.test(h.per || '') ? h.per : bulanIni() }]]; },
     render: function (ctx) {
       var h = ctx.hst(); h.tab = AKSI[h.tab] ? h.tab : 'ringkas'; h.per = /^\d{4}-\d{2}$/.test(h.per || '') ? h.per : bulanIni();
-      return T(AKSI[h.tab], { periode: h.per }, { diam: true }).then(function (d) {
+      return Q(AKSI[h.tab], { periode: h.per }).then(function (d) {
         if (ctx.basi()) return;
         var per = h.tab === 'aturan' ? '' : '<div class="baris bdh-per"><button class="btn ghost kecil" data-per="-1" aria-label="Bulan sebelumnya">' + ik('chevron-left', 'k') + '</button><b>' + esc(F.tgl(h.per)) + '</b><button class="btn ghost kecil" data-per="1" aria-label="Bulan berikutnya">' + ik('chevron-right', 'k') + '</button></div>';
         ctx.el.innerHTML = '<div class="hal-head"><div><div class="h1">Bendahara</div><div class="sub">Pendapatan, pemasukan lain, pengeluaran, gaji staf, dan jasa dokter. Hanya Bendahara dan Owner yang bisa membuka halaman ini.</div></div></div>' +

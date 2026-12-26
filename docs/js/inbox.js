@@ -36,14 +36,15 @@
   }
 
   Router.daftar('inbox', {
-    judul: 'Inbox WA',
+    judul: 'Pesan Masuk',
+    muat: function (q, param) { return param && param[0] ? [] : [['inbox.list', {}]]; },
     render: function (ctx) { return ctx.param[0] ? renderChat(ctx, decodeURIComponent(ctx.param[0])) : renderDaftar(ctx); }
   });
 
   /* ---------------- Daftar percakapan & reservasi ---------------- */
   function renderDaftar(ctx) {
     var h = ctx.hst(); h.tab = h.tab || 'chat';
-    return T('inbox.list', {}, { diam: true }).then(function (d) {
+    return Q('inbox.list', {}, { ttl: 0 }).then(function (d) {
       if (ctx.basi()) return;
       var menunggu = d.reservasi.filter(function (r) { return r.status === MENUNGGU; }).length;
       var belum = d.kontak.filter(function (k) { return k.belum > 0; }).length;
@@ -61,7 +62,7 @@
         : (d.reservasi.length ? '<div class="tumpuk s">' + d.reservasi.map(kartuResv).join('') + '</div>'
           : '<div class="kartu kosong"><div class="bulat">' + ik('calendar-clock', 'b') + '</div><b>Belum ada reservasi dari WhatsApp</b></div>');
       ctx.el.innerHTML =
-        '<div class="hal-head"><div><div class="h1">Inbox WA</div><div class="sub">Pesan WhatsApp & Telegram masuk, balasan asisten AI, dan reservasi yang menunggu konfirmasi.</div></div>' +
+        '<div class="hal-head"><div><div class="h1">Pesan Masuk</div><div class="sub">Pesan WhatsApp & Telegram masuk, balasan asisten AI, dan reservasi yang menunggu konfirmasi.</div></div>' +
         '<div class="baris wrap">' + (d.status.demo ? '<button class="btn ghost kecil" id="ibSim">' + ik('send', 'k') + 'Simulasi pesan</button>' : '') + '<button class="btn ghost kecil" id="ibSegar">' + ik('refresh-cw', 'k') + 'Muat ulang</button></div></div>' +
         '<div class="tumpuk">' + bannerStatus(d.status) +
         '<div class="tabs"><button class="' + (h.tab === 'chat' ? 'aktif' : '') + '" data-tab="chat">Percakapan' + (belum ? ' <span class="jml-ib">' + belum + '</span>' : '') + '</button>' +
@@ -199,16 +200,13 @@
   var InboxWA = W.InboxWA = {
     _n: null,
     pantau: function () {
-      var self = this; clearInterval(W._pollIb); clearTimeout(W._awalIb);
-      if (!Sesi.boot || !Sesi.boot.menu.some(function (m) { return m.id === 'inbox'; })) return;
-      self._n = null;
-      W._awalIb = setTimeout(function () { self.cek(); }, 3500);
-      W._pollIb = setInterval(function () { self.cek(); }, 45000);
+      this._n = null;                                              // v2.0.0: denyutnya digabung di Shell.pantau
+      this.aktif = !!(Sesi.boot && Sesi.boot.menu.some(function (m) { return m.id === 'inbox'; }));
     },
     cek: function () {
       var self = this;
       if (D.hidden || !Sesi.me || !$('#sb')) return;
-      API.panggil('inbox.notif', {}, { diam: true }).then(function (r) {
+      Data._antre('inbox.notif', {}, true).then(function (r) {
         var n = r.belum + r.reservasi, lama = self._n; self._n = n;
         self.badge(n);
         if (lama !== null && n > lama) {
@@ -219,8 +217,8 @@
       }).catch(function () { });
     },
     badge: function (n) {
-      $$('#sb .nav-a[data-id="inbox"], #bawahnav a[data-id="inbox"]').forEach(function (a) {
-        var lama = $('.jml-inbox', a); if (lama) a.removeChild(lama);
+      $$('#sb .nav-a[data-id="wa"], #bawahnav a[data-id="wa"], .tab-induk a[data-id="inbox"]').forEach(function (a) {
+        var lama = $('.jml-inbox, .jml-ib', a); if (lama) a.removeChild(lama);
         if (n > 0) a.insertAdjacentHTML('beforeend', '<span class="jml jml-inbox" title="' + n + ' pesan/reservasi menunggu">' + n + '</span>');
       });
     }

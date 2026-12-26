@@ -1,11 +1,13 @@
-# Mille Dental Care Management System (MDCMS) v1.9.0
+# Mille Dental Care Management System (MDCMS) v2.0.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
-master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, cicilan, pengingat WhatsApp,
-inventaris, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
+master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, DP & pelunasan, pengingat WhatsApp,
+obat, resep & stok, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) aktif.
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v2.0.0: menu disederhanakan, stok obat & resep, DP & pelunasan pengganti cicilan, kwitansi langsung tampil (cetak/PDF/WhatsApp),
+papan jadwal berwarna, jenis kunjungan bebas, dan semua menu terbuka tanpa jeda.
 v1.9.0: AI WA/Telegram menjawab sesuai konteks pesan terbaru (template reservasi tidak diulang), pemasukan lain di Bendahara,
 Laporan hanya tampilan dengan laba sama seperti Bendahara, tombol Ambil alih lebih menonjol.
 v1.8.0: gaya bahasa & instruksi tambahan AI, Tanya AI lewat Telegram untuk tim, AI menjawab WA bila staf diam 5 menit (Campuran),
@@ -26,7 +28,7 @@ Peramban (PWA, GitHub Pages /docs)  ──POST text/plain──▶  Google Apps 
 | `docs/` | Frontend statis + PWA (`index.html`, `css/`, `js/`, `manifest.json`, `sw.js`). Diterbitkan GitHub Pages dari folder `/docs` |
 | `shared/logika.js` | **Sumber tunggal** logika bisnis. Disalin ke `backend/Logika.gs` dan `docs/js/logika.js` |
 | `tools/build.js` | Salin logika, buat sprite ikon, sinkronkan versi cache PWA, cek sintaks |
-| `tests/` | Simulator GAS + uji backend (`uji-backend.js`, 188 uji) + uji integrasi (`uji-integrasi.js`, 93 uji; layanan luar ditiru) + uji revisi (`uji-v140.js`, 65 uji; `uji-v150.js`, 49 uji; `uji-v160.js`, 75 uji; `uji-v170.js`, 70 uji) |
+| `tests/` | Simulator GAS + uji backend (182), integrasi (93, layanan luar ditiru), dan uji per versi: v1.4.0 (68), v1.5.0 (49), v1.6.0 (75), v1.7.0 (70), v1.8.0 (115), v1.9.0 (50), v2.0.0 (61) |
 
 ## Pemasangan
 
@@ -56,16 +58,14 @@ Akun demo: `owner/Owner123`, `drg.andi/Dokter123`, `rina/Perawat123`, `dewi/Admi
 ## Performa (gas-scale-turbo2)
 
 Tabel dimuat ke memori + cache berversi (L1), respons per pengguna di-cache (L2), tulis dikumpulkan lalu 1 `setValues` per blok,
-login → dashboard 1 panggilan, simpan + muat ulang daftar 1 panggilan (`_sesudah`), batch baca, SWR 30 dtk, prefetch per peran & saat kursor mendekat.
+login → dashboard 1 panggilan, simpan + muat ulang daftar 1 panggilan (`_sesudah`), batch baca, SWR 30 dtk, prefetch semua menu peran itu
+setelah login & saat kursor mendekat, satu detak pengecekan berkala (45 dtk aktif / 2 menit diam).
 
 ## Pengembangan
 
 ```bash
 node tools/build.js        # setelah mengubah shared/logika.js atau aset
-node tests/uji-backend.js    # 188 uji
-node tests/uji-integrasi.js  # 93 uji integrasi
-node tests/uji-v140.js       # 65 uji revisi v1.4.0
-node tests/uji-v150.js       # 49 uji revisi v1.5.0
+for f in tests/uji-*.js; do node "$f" | tail -1; done   # semua uji
 ```
 
 Setelah mengubah backend: Apps Script → Deploy → Manage deployments → Edit → New version.
@@ -78,9 +78,28 @@ Setelah edit langsung di Sheets: jalankan `bersihkanCache` (atau `sinkronSkema` 
 
 ## Data contoh
 
-- Mode Demo otomatis berisi data contoh (64 pasien, jadwal, rekam medis, tagihan, cicilan, stok, WA).
+- Mode Demo otomatis berisi data contoh (64 pasien, jadwal, rekam medis, resep, tagihan, DP, stok, WA).
 - Backend asli: jalankan `isiDataContoh` dari editor untuk mencoba semua modul, lalu `hapusDataContoh`
   sebelum klinik mulai dipakai sungguhan (hanya menghapus data berawalan `PSN-D1…` dan turunannya).
+
+## Pembaruan v2.0.0 (penyederhanaan, obat & resep, DP & pelunasan)
+
+1. **Menu lebih sedikit:** *Cicilan* dihapus; *Inbox WA* → tab **Pesan Masuk** di WhatsApp; *Bendahara* → tab di **Keuangan** (Owner);
+   *Inventaris* → **Obat & Stok**. Alamat lama (`#/cicilan`) diarahkan ke Kasir. Hak akses tidak berubah.
+2. **Obat & resep:** barang berkategori *Obat* punya `harga` dan `aturan_pakai`. Dokter menulis resep di formulir Rekam Medis Baru; stok terpotong,
+   obat berharga masuk tagihan, resep tampil di *Obat & Stok → Resep* (Disiapkan → Diserahkan) dan bisa dicetak. Aksi: `resep.list`, `resep.get`, `resep.serahkan`.
+3. **DP & pelunasan:** hanya untuk tindakan bertanda `Master_Tindakan.perlu_dp`; `dp` = nominal yang disarankan. Tindakan lain wajib lunas (dicek server).
+   Pengingat WhatsApp `pelunasan` (bawaan 14 hari) menggantikan pengingat cicilan.
+4. **Kasir satu lembar & kwitansi langsung tampil:** `kasir.bayar` mengembalikan `kwitansi` dan `wa` dalam jawaban yang sama. Cetak A5/80 mm/58 mm,
+   unduh PDF (dibuat di peramban, `docs/js/kwitansi.js`; QR di `docs/js/qr.js`, pustaka qrcode-generator, lisensi MIT), kirim WhatsApp (`kasir.kirimWA`).
+   `dibayar_sebelum` mencegah pembayaran ganda saat koneksi putus.
+5. **Jadwal:** jenis kunjungan teks bebas (maks. 60 huruf), warna tetap per status, tombol langkah berikutnya di setiap kartu.
+6. **Data cicilan v1.x tidak dihapus.** Tab `Rencana_Perawatan`, `Cicilan`, `Master_Paket_Ortho` tetap dibaca untuk laporan & kwitansi lama.
+   Sisa paket berjalan bisa diubah menjadi tagihan pelunasan dari Kasir (`kasir.alihkanCicilan`, aman diulang).
+
+**Upgrade dari versi mana pun:** tempel ulang 6 berkas backend → Deploy → Manage deployments → Edit → **New version** → unggah ulang folder `docs/`
+(pertahankan `docs/js/config.js`). Tab `Resep` dan kolom baru dibuat otomatis pada permintaan pertama (`pastikanSkema_`); `sinkronSkema` tetap bisa
+dijalankan manual. Setelah itu Owner menandai perawatan yang boleh DP di *Master Data* dan mengisi harga serta aturan pakai obat di *Obat & Stok*.
 
 ## Pembaruan v1.2.0 (Revisi 2)
 

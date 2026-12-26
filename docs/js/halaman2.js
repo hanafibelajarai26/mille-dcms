@@ -43,7 +43,8 @@
   /* =====================================================================
    * MASTER DATA (F11) — tabel edit di tempat, aktif/nonaktif, hapus aman
    * ===================================================================== */
-  var TAB_M = [['tindakan', 'Perawatan & Tarif'], ['kategori', 'Kategori'], ['paket', 'Paket Ortho'], ['lain', 'Daftar Lain']];
+  function dpYa(r) { return r.perlu_dp === true || r.perlu_dp === 'Ya'; }
+  var TAB_M = [['tindakan', 'Perawatan & Tarif'], ['kategori', 'Kategori'], ['lain', 'Daftar Lain']];
   Router.daftar('master', {
     judul: 'Master Data',
     muat: function () { return [['master.list', {}]]; },
@@ -58,14 +59,11 @@
         var hapus = function (r) { return '<button class="ib kecil" data-hapus="' + esc(r.id) + '" aria-label="Hapus" title="' + (r.dipakai ? 'Sudah dipakai: hanya bisa dinonaktifkan' : 'Hapus permanen') + '">' + ik(r.dipakai ? 'archive' : 'trash-2', 'k') + '</button>'; };
         var inl = function (r, k, tipe, extra) { return '<input class="in" data-inl="' + esc(r.id) + '" data-k="' + k + '" value="' + esc(r[k]) + '"' + (tipe === 'num' ? ' inputmode="numeric" type="number" min="0"' : '') + (extra || '') + '>'; };
         var tabel = '';
-        if (h.tab === 'tindakan') tabel = '<table class="tabel kartu-m"><thead><tr><th>Nama perawatan</th><th>Kategori</th><th>Tarif (Rp)</th><th>Aktif</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
-          return '<tr class="' + (r.aktif ? '' : 'nonaktif') + '"><td data-l="Nama">' + inl(r, 'nama') + '</td><td data-l="Kategori"><select class="in" data-inl="' + esc(r.id) + '" data-k="kategori_id">' + X.opsi(d.kategori.map(function (k) { return { v: k.id, l: k.nama }; }), r.kategori_id) + '</select></td><td data-l="Tarif">' + inl(r, 'tarif', 'num') + '</td><td data-l="Aktif">' + saklar(r) + '</td><td>' + hapus(r) + '</td></tr>';
+        if (h.tab === 'tindakan') tabel = '<table class="tabel kartu-m"><thead><tr><th>Nama perawatan</th><th>Kategori</th><th>Tarif (Rp)</th><th>Perlu DP?</th><th>Nominal DP (Rp)</th><th>Aktif</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
+          return '<tr class="' + (r.aktif ? '' : 'nonaktif') + '"><td data-l="Nama">' + inl(r, 'nama') + '</td><td data-l="Kategori"><select class="in" data-inl="' + esc(r.id) + '" data-k="kategori_id">' + X.opsi(d.kategori.map(function (k) { return { v: k.id, l: k.nama }; }), r.kategori_id) + '</select></td><td data-l="Tarif">' + inl(r, 'tarif', 'num') + '</td><td data-l="Perlu DP?"><label class="saklar" title="Boleh dibayar DP dulu, sisanya pelunasan"><input type="checkbox" data-dp="' + esc(r.id) + '"' + (dpYa(r) ? ' checked' : '') + '><span></span></label></td><td data-l="Nominal DP">' + (dpYa(r) ? inl(r, 'dp', 'num') : '<span class="muted">Bayar penuh</span>') + '</td><td data-l="Aktif">' + saklar(r) + '</td><td>' + hapus(r) + '</td></tr>';
         }).join('') + '</tbody></table>';
         if (h.tab === 'kategori') tabel = '<table class="tabel kartu-m"><thead><tr><th>Warna</th><th>Nama kategori</th><th>Urutan</th><th>Aktif</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
           return '<tr class="' + (r.aktif ? '' : 'nonaktif') + '"><td data-l="Warna"><input type="color" data-inl="' + esc(r.id) + '" data-k="warna" value="' + esc(r.warna || '#4E7A93') + '" style="width:44px;height:36px;border:0;background:none"></td><td data-l="Nama">' + inl(r, 'nama') + '</td><td data-l="Urutan">' + inl(r, 'urutan', 'num', ' style="width:80px"') + '</td><td data-l="Aktif">' + saklar(r) + '</td><td>' + hapus(r) + '</td></tr>';
-        }).join('') + '</tbody></table>';
-        if (h.tab === 'paket') tabel = '<table class="tabel kartu-m"><thead><tr><th>Nama paket</th><th>Harga total</th><th>DP standar</th><th>Tenor (bln)</th><th>Kontrol tiap (mgg)</th><th>Aktif</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
-          return '<tr class="' + (r.aktif ? '' : 'nonaktif') + '"><td data-l="Nama">' + inl(r, 'nama') + '</td><td data-l="Harga">' + inl(r, 'harga', 'num') + '</td><td data-l="DP">' + inl(r, 'dp', 'num') + '</td><td data-l="Tenor">' + inl(r, 'tenor', 'num', ' style="width:80px"') + '</td><td data-l="Interval">' + inl(r, 'interval_kontrol', 'num', ' style="width:80px"') + '</td><td data-l="Aktif">' + saklar(r) + '</td><td>' + hapus(r) + '</td></tr>';
         }).join('') + '</tbody></table>';
         if (h.tab === 'lain') tabel = '<table class="tabel kartu-m"><thead><tr><th>Nama</th><th>Urutan</th><th>Aktif</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
           return '<tr class="' + (r.aktif ? '' : 'nonaktif') + '"><td data-l="Nama">' + inl(r, 'nama') + '</td><td data-l="Urutan">' + inl(r, 'urutan', 'num', ' style="width:80px"') + '</td><td data-l="Aktif">' + saklar(r) + '</td><td>' + hapus(r) + '</td></tr>';
@@ -76,8 +74,8 @@
           (h.tab === 'tindakan' ? '<select class="in" id="mKat" style="width:auto;min-height:44px">' + X.opsi(d.kategori.map(function (k) { return { v: k.id, l: k.nama }; }), h.kat, 'Semua kategori') + '</select>' : '') +
           (h.tab === 'lain' ? '<select class="in" id="mGrup" style="width:auto;min-height:44px">' + X.opsi(Object.keys(d.grup_lain).map(function (g) { return { v: g, l: d.grup_lain[g] }; }), h.grup) + '</select>' : '') + '</div>' +
           (rows.length ? '<div class="kartu rapat"><div class="tabel-wrap">' + tabel + '</div></div>' : '<div class="kartu">' + X.kosong('database', 'Tidak ada data.') + '</div>') +
-          '<p class="muted kecil">' + ik('info', 'k') + ' Item yang sudah pernah dipakai (ikon arsip) hanya bisa dinonaktifkan agar riwayat tetap utuh. Item yang belum pernah dipakai dapat dihapus permanen.</p>';
-        var tab = { tindakan: 'tindakan', kategori: 'kategori', paket: 'paket', lain: 'lain' }[h.tab];
+          '<p class="muted kecil">' + ik('info', 'k') + ' Item yang sudah pernah dipakai (ikon arsip) hanya bisa dinonaktifkan agar riwayat tetap utuh. Item yang belum pernah dipakai dapat dihapus permanen.</p>' + (h.tab === 'tindakan' ? '<p class="muted kecil">' + ik('hand-coins', 'k') + ' Nyalakan <b>Perlu DP</b> hanya untuk perawatan yang boleh dibayar DP dulu (mis. behel, implan). Perawatan lain selalu dibayar penuh di Kasir.</p>' : '');
+        var tab = h.tab;
         function baris(id) { return d[h.tab].filter(function (r) { return r.id === id; })[0]; }
         ctx.on('click', '[data-tab]', function (e, b) { h.tab = b.getAttribute('data-tab'); h.q = ''; Router.tampilkan(true); });
         var cari = M.debounce(function (v) { h.q = v; Router.tampilkan(true); }, 250);
@@ -93,6 +91,13 @@
             UI.toast(res.peringatan || 'Tersimpan: ' + data.nama, res.peringatan ? 'info' : 'ok');
             if (W.Shell) API.panggil('auth.boot', {}, { diam: true }).then(function (b) { Sesi.terapkanBoot(b); }).catch(function () { });
           }).catch(function (er) { i.value = r[i.getAttribute('data-k')]; i.style.borderColor = ''; UI.galat(er); });
+        });
+        ctx.on('change', '[data-dp]', function (e, c) {
+          var r = baris(c.getAttribute('data-dp')), data = Object.assign({}, r, { perlu_dp: c.checked, dp: c.checked ? Number(r.dp) || Math.round((Number(r.tarif) || 0) * .3 / 50000) * 50000 : 0 });
+          T('master.simpan', { tabel: 'tindakan', data: data }, { diam: true, sesudah: [['master.list', {}], ['auth.boot', {}], ['kasir.list', {}]] }).then(function () {
+            var b = Data.c[Data.kunci('auth.boot', {})]; if (b) Sesi.terapkanBoot(b.d);
+            UI.toast(c.checked ? r.nama + ' sekarang bisa dibayar DP dulu. Sesuaikan nominalnya bila perlu.' : r.nama + ' kembali dibayar penuh.'); Router.muatUlang();
+          }).catch(function (er) { c.checked = !c.checked; UI.galat(er); });
         });
         ctx.on('change', '[data-aktif]', function (e, c) {
           var r = baris(c.getAttribute('data-aktif'));
@@ -114,17 +119,16 @@
   });
   function formMaster(tab, r, d) {
     var kat = Sesi.boot.master.kategori, grupLain = (d && d.grup_lain) || { jenis_kunjungan: 'Jenis Kunjungan', sumber_data: 'Sumber Data', metode_bayar: 'Metode Pembayaran', kategori_pengeluaran: 'Kategori Pengeluaran', satuan: 'Satuan Barang', kategori_inventaris: 'Kategori Inventaris', jabatan: 'Jabatan Pegawai' };
-    var isi = { tindakan: '<div class="field"><label>Nama perawatan *</label><input class="in" name="nama" autofocus></div><div class="form-grid dua"><div class="field"><label>Kategori *</label><select class="in" name="kategori_id">' + X.opsi(kat.map(function (k) { return { v: k.id, l: k.nama }; }), r.kategori_id, 'Pilih') + '</select></div><div class="field"><label>Tarif (Rp) *</label><input class="in" name="tarif" type="number" inputmode="numeric" min="0"></div><div class="field" style="grid-column:1/-1"><label>Bahan standar</label><input class="in" name="bahan" placeholder="mis. Resin komposit 1, Bonding 1"><div class="bantu">Nama barang inventaris + jumlah, pisahkan dengan koma. Stok dipotong otomatis saat rekam medis disimpan.</div></div></div>',
+    var isi = { tindakan: '<div class="field"><label>Nama perawatan *</label><input class="in" name="nama" autofocus></div><div class="form-grid dua"><div class="field"><label>Kategori *</label><select class="in" name="kategori_id">' + X.opsi(kat.map(function (k) { return { v: k.id, l: k.nama }; }), r.kategori_id, 'Pilih') + '</select></div><div class="field"><label>Tarif (Rp) *</label><input class="in" name="tarif" type="number" inputmode="numeric" min="0"></div><label class="cek" style="grid-column:1/-1"><input type="checkbox" name="perlu_dp"> Boleh dibayar DP dulu, sisanya pelunasan</label><div class="field" id="fmDp"><label>Nominal DP (Rp)</label><input class="in" name="dp" type="number" inputmode="numeric" min="0"></div><div class="field" style="grid-column:1/-1"><label>Bahan standar</label><input class="in" name="bahan" placeholder="mis. Resin komposit 1, Bonding 1"><div class="bantu">Nama barang inventaris + jumlah, pisahkan dengan koma. Stok dipotong otomatis saat rekam medis disimpan.</div></div></div>',
       kategori: '<div class="field"><label>Nama kategori *</label><input class="in" name="nama" autofocus></div><div class="field"><label>Warna label</label><input type="color" name="warna" value="#4E7A93" style="width:64px;height:44px;border:0;background:none"></div>',
-      paket: '<div class="field"><label>Nama paket *</label><input class="in" name="nama" autofocus placeholder="mis. Behel Metal"></div><div class="form-grid dua"><div class="field"><label>Harga total (Rp)</label><input class="in" name="harga" type="number" inputmode="numeric" min="0"></div><div class="field"><label>DP standar (Rp)</label><input class="in" name="dp" type="number" inputmode="numeric" min="0"></div><div class="field"><label>Tenor (bulan)</label><input class="in" name="tenor" type="number" inputmode="numeric" min="1"></div><div class="field"><label>Interval kontrol (minggu)</label><input class="in" name="interval_kontrol" type="number" inputmode="numeric" min="1" value="4"></div></div>',
       lain: '<div class="field"><label>Grup</label><select class="in" name="grup">' + X.opsi(Object.keys(grupLain).map(function (g) { return { v: g, l: grupLain[g] }; }), r.grup) + '</select></div><div class="field"><label>Nama *</label><input class="in" name="nama" autofocus></div>' }[tab];
     UI.sheet({
-      judul: 'Tambah ' + { tindakan: 'Perawatan', kategori: 'Kategori', paket: 'Paket Ortho', lain: 'Item' }[tab], isi: '<form class="tumpuk" onsubmit="return false">' + isi + '</form>',
+      judul: 'Tambah ' + { tindakan: 'Perawatan', kategori: 'Kategori', lain: 'Item' }[tab], isi: '<form class="tumpuk" onsubmit="return false">' + isi + '</form>',
       tombol: [{ label: 'Batal', kelas: 'ghost', aksi: 'tutup' }, { label: 'Simpan', ikon: 'check', aksi: function (api, btn) {
         var f = M.ambilForm(api.body);
         UI.kirim(btn, api.body, function () { return T('master.simpan', { tabel: tab, data: f }, { sesudah: [['master.list', {}], ['auth.boot', {}]] }); }).then(function () { api.tutup(); UI.toast('Tersimpan: ' + f.nama); var b = Data.c[Data.kunci('auth.boot', {})]; if (b) Sesi.terapkanBoot(b.d); Router.muatUlang(); }).catch(function () { });
       } }],
-      saatBuka: function (b) { M.isiForm(b, r); }
+      saatBuka: function (b) { M.isiForm(b, r); var c = $('[name=perlu_dp]', b), f = $('#fmDp', b); if (c) { var s = function () { f.style.display = c.checked ? '' : 'none'; }; c.onchange = s; s(); } }
     });
   }
 
@@ -369,7 +373,7 @@
       if (ctx.basi()) return;
       var aktifN = d.items.filter(function (m) { return m.aktif; }).length;
       ctx.el.innerHTML = head +
-        '<div class="tumpuk"><div class="baris antara wrap"><div><div class="h2">Metode pembayaran</div><div class="muted kecil">Daftar ini tampil di Kasir dan Cicilan saat menerima pembayaran. ' + aktifN + ' aktif dari ' + d.items.length + '.</div></div><button class="btn kecil" id="mTambah">' + ik('plus', 'k') + 'Tambah metode</button></div>' +
+        '<div class="tumpuk"><div class="baris antara wrap"><div><div class="h2">Metode pembayaran</div><div class="muted kecil">Daftar ini tampil di Kasir saat menerima pembayaran. ' + aktifN + ' aktif dari ' + d.items.length + '.</div></div><button class="btn kecil" id="mTambah">' + ik('plus', 'k') + 'Tambah metode</button></div>' +
         (d.bawaan ? '<div class="banner biru">' + ik('info') + '<span>Ini metode bawaan. Lengkapi nomor rekening dan unggah QRIS, atau tambahkan metode lain. Perubahan pertama akan menyimpan daftar ini.</span></div>' : '') +
         '<div class="tim-grid">' + d.items.map(function (m) {
           return '<article class="kartu tumpuk s' + (m.aktif ? '' : ' nonaktif') + '" style="' + (m.aktif ? '' : 'opacity:.6') + '"><div class="baris antara"><div class="baris" style="min-width:0">' + (m.bank ? logoBank(m.bank, true) : '<span class="kotak-ik">' + ik(IKON_METODE[m.jenis] || 'wallet') + '</span>') + '<div style="min-width:0"><div class="tebal trunc">' + esc(m.nama) + '</div><div class="muted kecil">' + esc(m.jenis) + (m.bank && infoBank(m.bank) ? ' · ' + esc(infoBank(m.bank).l) : '') + '</div></div></div>' +

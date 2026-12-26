@@ -6,7 +6,7 @@
  * ===================================================================== */
 (function (W) {
   'use strict';
-  var KUNCI = 'mdcms_demo_v3', KFILE = 'mdcms_demo_berkas';
+  var KUNCI = 'mdcms_demo_v4', KFILE = 'mdcms_demo_berkas';
   var SANDI = { owner: 'Owner123', 'drg.andi': 'Dokter123', 'drg.sari': 'Dokter123', rina: 'Perawat123', dewi: 'Admin1234' };
   var S = null, idx = {}, cache = {}, berkas = {};
 

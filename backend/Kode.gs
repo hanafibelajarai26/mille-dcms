@@ -9,7 +9,7 @@
  *   → { ok, data, error:{code,message,fields}, ms, v, cached?, tokenBaru?, sesudah? }
  * Logika bisnis ada di Logika.gs (salinan shared/logika.js).
  * ===================================================================== */
-var APP_VERSION = '1.9.0';
+var APP_VERSION = '2.0.0';
 var TZ = 'Asia/Jakarta';
 
 /* ---------------- Script Properties: baca sekali, tulis sekali ---------------- */
@@ -19,8 +19,27 @@ function prop_(k, def) { if (!_PROP) _PROP = PROPS.getProperties(); var v = _PRO
 function setProp_(k, v) { if (!_PROP) _PROP = PROPS.getProperties(); _PROP[k] = String(v); _PROP_UBAH[k] = String(v); }
 function flushProp_() { if (Object.keys(_PROP_UBAH).length) { PROPS.setProperties(_PROP_UBAH); _PROP_UBAH = {}; } }
 
+/* ---------------- Skema otomatis (v2.0.0) ----------------
+ * Sekali per versi: menambah tab & kolom yang belum ada (tidak pernah menghapus atau menimpa data).
+ * Sama dengan menjalankan sinkronSkema() manual, hanya untuk yang kurang. */
+function pastikanSkema_() {
+  if (prop_('SKEMA_VERSI') === APP_VERSION || !prop_('SPREADSHEET_ID')) return;
+  var l = LockService.getScriptLock();
+  try { l.waitLock(30000); } catch (e) { return; }
+  try {
+    _PROP = null; if (prop_('SKEMA_VERSI') === APP_VERSION) return;
+    pasangEnv_();
+    var r = sinkronSkema_(ss_(), true);
+    PROPS.setProperty('SKEMA_VERSI', APP_VERSION); _PROP = null;
+    bersihkanCache();
+    console.log('Skema v' + APP_VERSION + ': tab baru ' + (r.tabBaru.join(', ') || '-') + ', kolom baru ' + r.kolomBaru);
+  } catch (err) { console.error('pastikanSkema_: ' + (err.stack || err)); }
+  finally { l.releaseLock(); }
+}
+
 /* ---------------- Pintu masuk ---------------- */
 function doPost(e) {
+  pastikanSkema_();                                                      // v2.0.0: tab/kolom baru dibuat otomatis setelah kode diperbarui
   if (e && e.parameter && e.parameter.tg) return telegramWebhook_(e);   // v1.3.0: bot Telegram (Integrasi.gs)
   if (e && e.parameter && e.parameter.wa) return waWebhook_(e);         // v1.6.0: WA masuk dari Fonnte (Integrasi.gs)
   var t0 = Date.now(), req;
@@ -60,7 +79,8 @@ function aksi_(nama) { pasangEnv_(); return CC.A[nama]; }
 
 /* ---------------- Cache respons per pengguna (L2) ---------------- */
 var CACHE_AKSI = { 'auth.boot': 1, 'dash.data': 1, 'pasien.list': 1, 'pasien.get': 1, 'jadwal.list': 1, 'rm.list': 1, 'master.list': 1, 'tim.list': 1, 'audit.list': 1, 'klinik.get': 1,
-  'kasir.list': 1, 'metode.list': 1, 'cicilan.list': 1, 'wa.data': 1, 'inv.list': 1, 'lap.data': 1 };
+  'kasir.list': 1, 'kasir.notif': 1, 'metode.list': 1, 'wa.data': 1, 'inv.list': 1, 'resep.list': 1, 'lap.data': 1,
+  'bdh.ringkas': 1, 'bdh.fee': 1, 'bdh.gaji': 1, 'bdh.pengeluaran': 1, 'bdh.pemasukan': 1, 'bdh.aturan': 1, 'ai.status': 1 };
 function jalankan_(req) {
   pasangEnv_();
   var a = CC.A[req.action], p = req.payload || {}, kunci = null, sesi = {};
@@ -314,8 +334,8 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati';
   c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   pasangEnv_();
-  ['Pengguna', 'Pengaturan', 'Dokter', 'Pegawai', 'Pasien', 'Jadwal', 'Rekam_Medis', 'Master_Kategori', 'Master_Tindakan', 'Master_Paket_Ortho', 'Master_Lain', 'Preferensi_Pengguna',
-   'Tagihan', 'Pembayaran', 'Rencana_Perawatan', 'Cicilan', 'Inventaris', 'Mutasi_Stok', 'Pengeluaran', 'Log_WA', 'Template_WA', 'Kontak_WA', 'Percakapan_WA', 'Reservasi_WA']
+  ['Pengguna', 'Pengaturan', 'Dokter', 'Pegawai', 'Pasien', 'Jadwal', 'Rekam_Medis', 'Master_Kategori', 'Master_Tindakan', 'Metode_Bayar', 'Master_Lain', 'Preferensi_Pengguna',
+   'Tagihan', 'Pembayaran', 'Rencana_Perawatan', 'Cicilan', 'Inventaris', 'Resep', 'Mutasi_Stok', 'Pengeluaran', 'Pemasukan_Lain', 'Gaji_Bayar', 'Pengaturan_AI', 'Log_WA', 'Template_WA', 'Kontak_WA', 'Percakapan_WA', 'Reservasi_WA']
     .forEach(function (t) { try { muatTabel_(t); } catch (e) { } });
   return 'ok';
 }

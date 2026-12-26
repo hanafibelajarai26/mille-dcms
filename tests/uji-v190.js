@@ -36,7 +36,7 @@ const hariIni = S.post('auth.boot', {}, T).data.hari_ini, bulan = hariIni.slice(
 const besok = (() => { const d = new Date(hariIni + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
 const lusa = (() => { const d = new Date(hariIni + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 2); return d.toISOString().slice(0, 10); })();
 const ctxL = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../shared/logika.js', 'utf8') + ';this.CC=CC;', ctxL);
-cek('versi 1.9.0 (logika & backend)', ctxL.CC.VERSI === '1.9.0' && /APP_VERSION = '1\.9\.0'/.test(require('fs').readFileSync(__dirname + '/../backend/Kode.gs', 'utf8')));
+cek('versi logika = versi backend', require('fs').readFileSync(__dirname + '/../backend/Kode.gs', 'utf8').includes("APP_VERSION = '" + ctxL.CC.VERSI + "'"));
 cek('tab Pemasukan_Lain dibuat setup', !!S.sheets.Pemasukan_Lain && S.sheets.Pemasukan_Lain.data[0].join() === 'id,tanggal,kategori,nominal,keterangan,dicatat_oleh');
 
 console.log('\n# 1. AI WA menjawab sesuai konteks, template reservasi tidak diulang');
@@ -116,7 +116,9 @@ const la = S.post('lap.data', {}, TA).data;
 cek('Laporan admin: tanpa pemasukan lain, gaji, laba', la.ringkas.pemasukan_lain === null && la.ringkas.gaji_pegawai === null && la.ringkas.laba === null && la.pemasukan_lain.length === 0);
 const h3 = require('fs').readFileSync(__dirname + '/../docs/js/halaman3.js', 'utf8');
 cek('Laporan tidak lagi punya tombol/formulir catat pengeluaran', !/formPengeluaran\(|keu\.pengeluaran|data-ubah-pg|data-hapus-pg|data-pg-baru/.test(h3));
-cek('Laporan mengarahkan ke Bendahara untuk mencatat', /#\/bendahara/.test(h3));
+// v2.0.0: Laporan dan Bendahara satu menu "Keuangan"; Bendahara tampil sebagai tab di atas Laporan.
+const mnU = S.post('auth.boot', {}, T).data.menu;
+cek('Laporan & Bendahara satu menu (Bendahara jadi tab)', (mnU.find(m => m.id === 'bendahara') || {}).induk === 'laporan', mnU);
 
 console.log('\n# 4. Nota pengeluaran di Bendahara');
 const up = S.post('berkas.unggah', { jenis: 'nota', ref_id: '', nama: 'nota.jpg', mime: 'image/jpeg', data: 'AAAA' }, TB);

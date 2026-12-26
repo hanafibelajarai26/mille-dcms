@@ -164,7 +164,7 @@ cek('preferensi diingat saat boot', S.post('auth.boot', {}, TD).data.pref.sideba
 cek('audit log tercatat', S.post('audit.list', {}, T).data.total > 20);
 cek('klinik.get menyamarkan token WA', S.post('klinik.get', {}, T).data.wa_token_ada === false);
 
-console.log('\n# Revisi 1: objektif, harga tindakan, kasir, cicilan, WA, inventaris, laporan');
+console.log('\n# Revisi 1: objektif, harga tindakan, kasir, WA, inventaris, laporan');
 ok(S.post('akun.simpan', { nama: 'Kasir Baru', username: 'kasir2', peran: 'admin', sandi: 'Kasir12345' }, T), 'owner buat akun admin kasir');
 TA = S.post('auth.login', { username: 'kasir2', password: 'Kasir12345' }).data.token;
 r = S.post('pasien.get', { id: p1.id }, TD);
@@ -174,6 +174,7 @@ ok(S.post('inv.simpan', { data: { nama: 'Resin komposit', kategori: 'Bahan habis
 cek('admin tidak bisa ubah inventaris', S.post('inv.simpan', { data: { nama: 'X' } }, TA).error.code === 'FORBIDDEN');
 ok(S.post('master.simpan', { tabel: 'tindakan', data: { id: 'TDK-TAMBAL', nama: 'Tambal komposit', kategori_id: 'KAT-KONS', tarif: 400000, bahan: 'Resin komposit 2' } }, T), 'set bahan standar tindakan');
 r = S.post('rm.simpan', { data: { pasien_id: p1.id, jenis: 'Baru', keluhan: 'Ngilu', objektif: 'Karies media 36, sondasi (+)', diagnosa: 'Karies media', tindakan_kode: ['TDK-TAMBAL', 'TDK-KONSUL'], rincian_tindakan: [{ id: 'TDK-TAMBAL', harga: 350000 }], gigi: '36' } }, TD);
+ok(S.post('master.simpan', { tabel: 'tindakan', data: { id: 'TDK-TAMBAL', nama: 'Tambal komposit', kategori_id: 'KAT-KONS', tarif: 400000, bahan: 'Resin komposit 2', perlu_dp: true, dp: 150000 } }, T), 'tandai perawatan perlu DP (v2.0.0)');
 const rm2 = ok(r, 'dokter simpan RM dengan objektif & harga disesuaikan');
 const rm2Data = S.post('pasien.get', { id: p1.id }, TD).data.riwayat.find(x => x.id === rm2.id);
 cek('objektif tersimpan', rm2Data.objektif === 'Karies media 36, sondasi (+)');
@@ -199,22 +200,10 @@ cek('total manual = subtotal - diskon', tgM.total === 350000);
 cek('batal tagihan butuh alasan', !S.post('kasir.batal', { id: tgM.id }, TA).ok);
 ok(S.post('kasir.batal', { id: tgM.id, alasan: 'Salah input' }, TA), 'batal tagihan belum dibayar');
 
-r = S.post('cicilan.buat', { data: { pasien_id: p2.id, paket_id: 'PKT-METAL', total: 6000000, dp: 1500000, tenor: 12, tgl_mulai: '2026-01-31' } }, TA);
-const rp1 = ok(r, 'buat paket cicilan (sekali klik → 12 cicilan + tagihan DP)');
-cek('nominal cicilan & tanggal akhir bulan aman', rp1.cicilan === 12 && S.sheets.Cicilan.data.filter(c => c[1] === rp1.id).length === 12);
-let cl = S.post('cicilan.list', {}, TA).data;
-const pk = cl.items.find(x => x.id === rp1.id);
-cek('jatuh tempo Feb disesuaikan ke akhir bulan', pk.jadwal[0].jatuh_tempo === '2026-02-28', pk.jadwal[0]);
-cek('jumlah cicilan = total - DP', pk.jadwal.reduce((a, c) => a + c.nominal, 0) === 4500000);
-cek('cicilan lewat jatuh tempo berstatus Menunggak', pk.menunggak > 0 && cl.ringkas.penunggak === 1, pk.menunggak);
-r = S.post('cicilan.bayar', { id: pk.jadwal[0].id, metode: 'Tunai' }, TA);
-cek('bayar cicilan ke-1 + kwitansi', r.ok && /^KW\//.test(r.data.no_kwitansi));
-cek('cicilan yang sudah lunas tidak bisa dibayar lagi', !S.post('cicilan.bayar', { id: pk.jadwal[0].id, metode: 'Tunai' }, TA).ok);
-r = S.post('cicilan.batal', { id: rp1.id, alasan: 'Pindah kota' }, TA);
-cek('batal paket aman: riwayat bayar tetap', r.ok && r.data.dibatalkan === 11 && S.sheets.Pembayaran.data.some(b => b[1] === pk.jadwal[0].id));
+cek('aksi cicilan sudah tidak ada (v2.0.0)', ['cicilan.list', 'cicilan.buat', 'cicilan.bayar', 'cicilan.batal'].every(a => !S.post(a, {}, TA).ok));
 
 const waD = S.post('wa.data', {}, TA).data;
-cek('WA: data antrean & template tersedia', Array.isArray(waD.antrean) && waD.template.length === 7 && waD.mode === 'semi');
+cek('WA: data antrean & template tersedia', Array.isArray(waD.antrean) && waD.template.length === 5 && waD.mode === 'semi');
 ok(S.post('wa.template', { id: 'TPL-h1', isi: 'Halo {nama}, besok {tanggal} jam {jam} ya. – {nama_klinik}' }, TA), 'ubah template WA');
 ok(S.post('wa.optout', { pasien_id: p1.id, optout: true }, TA), 'pasien opt-out WA');
 cek('pesan ke pasien opt-out ditolak', !S.post('wa.catat', { pasien_id: p1.id, pesan: 'x' }, TA).ok);
@@ -279,9 +268,9 @@ cek('isiDataContoh menambah pasien contoh', !!S.post('pasien.get', { id: 'PSN-D1
 S.jalankan('isiDataContoh');
 cek('isiDataContoh aman diulang', S.ctx.DB.all('Pasien').filter(x => x.id === 'PSN-D1000').length === 1);
 cek('No. RM contoh tidak bentrok dengan data asli', new Set(S.ctx.DB.all('Pasien').map(x => x.no_rm)).size === S.ctx.DB.all('Pasien').length);
-['kasir.list', 'cicilan.list', 'wa.data', 'inv.list', 'lap.data', 'dash.data'].forEach(a => { const x = S.post(a, { _fresh: true }, T); cek('modul ' + a + ' terbuka dengan data contoh', x.ok && JSON.stringify(x.data).length > 200, x.error); });
-const cc = S.post('cicilan.list', {}, T).data;
-cek('contoh cicilan: ada penunggak & jatuh tempo', cc.ringkas.penunggak >= 1 && cc.jatuh_tempo.length >= 1, cc.ringkas);
+['kasir.list', 'resep.list', 'wa.data', 'inv.list', 'lap.data', 'dash.data'].forEach(a => { const x = S.post(a, { _fresh: true }, T); cek('modul ' + a + ' terbuka dengan data contoh', x.ok && JSON.stringify(x.data).length > 200, x.error); });
+const cc = S.post('kasir.list', {}, T).data;
+cek('contoh DP: ada tagihan menunggu pelunasan', cc.ringkas.pelunasan >= 1, cc.ringkas);
 cek('contoh WA: antrean pengingat terisi', S.post('wa.data', {}, T).data.antrean.length >= 3);
 cek('contoh inventaris: ada stok kritis', S.post('inv.list', {}, T).data.ringkas.kritis >= 1);
 S.jalankan('hapusDataContoh');
@@ -333,7 +322,7 @@ console.log('\n# Revisi 2: pengaturan pembayaran');
   cek('daftar tersimpan (bawaan + 4 baru)', !x.bawaan && x.items.length === 7);
   cek('metode baru tampil di master/boot', S.post('auth.boot', {}, T).data.master.lain.metode_bayar.indexOf('VA BNI') >= 0);
   cek('admin bisa lihat metode, tidak bisa ubah', S.post('metode.list', {}, TA).ok && S.post('metode.simpan', { data: { jenis: 'Lainnya', nama: 'X' } }, TA).error.code === 'FORBIDDEN');
-  const tg = ok(S.post('kasir.simpan', { data: { pasien_id: S.post('pasien.list', {}, T).data.items[0].id, rincian: [{ id: 'TDK-KONSUL', nama: 'Konsultasi', harga: 100000, qty: 1 }] } }, T), 'tagihan uji metode').id;
+  const tg = ok(S.post('kasir.simpan', { data: { pasien_id: S.post('pasien.list', {}, T).data.items[0].id, rincian: [{ id: 'TDK-BEHEL', nama: 'Pemasangan behel', harga: 100000, qty: 1 }] } }, T), 'tagihan uji metode').id;
   r = S.post('kasir.bayar', { tagihan_id: tg, metode: 'VA BNI', nominal: 40000 }, T);
   cek('bayar dengan metode baru (VA BNI)', r.ok, r.error);
   r = S.post('kasir.bayar', { tagihan_id: tg, metode: 'Kartu Kredit', nominal: 1000 }, T);

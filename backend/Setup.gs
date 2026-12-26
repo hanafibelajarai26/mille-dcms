@@ -35,6 +35,7 @@ function setupAppEnvironment() {
   PROPS.setProperties(props); _PROP = null; _SS = ss;
 
   var hasil = sinkronSkema_(ss);
+  PROPS.setProperty('SKEMA_VERSI', APP_VERSION); _PROP = null;
   setupRahasia_();
   isiDataAwal_();
   var owner = buatOwnerPertama_();
@@ -76,7 +77,8 @@ function gabungJabatanAdmin_(ss) {
   }
 }
 
-function sinkronSkema_(ss) {
+/* hanyaKurang = true: lewati tab yang sudah lengkap (dipakai pembaruan otomatis, cepat). */
+function sinkronSkema_(ss, hanyaKurang) {
   var tabBaru = [], kolomBaru = 0;
   Object.keys(CC.SKEMA).forEach(function (nama) {
     var head = CC.SKEMA[nama], sh = ss.getSheetByName(nama);
@@ -85,6 +87,7 @@ function sinkronSkema_(ss) {
     var ada = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String) : [];
     var kurang = head.filter(function (h) { return ada.indexOf(h) < 0; });
     if (kurang.length) { sh.getRange(1, ada.length + 1, 1, kurang.length).setValues([kurang]); kolomBaru += kurang.length; }
+    if (hanyaKurang && !kurang.length) return;
     var total = ada.length + kurang.length;
     // Semua sel berformat teks: nol di depan (WA/NIK/No RM) & tanggal "YYYY-MM" tidak diubah Sheets
     sh.getRange(1, 1, sh.getMaxRows(), total).setNumberFormat('@');
@@ -98,7 +101,7 @@ function sinkronSkema_(ss) {
 }
 
 /** Sinkron skema saja (pakai setelah memperbarui kode ke versi baru). */
-function sinkronSkema() { var r = sinkronSkema_(ss_()); bersihkanCache(); Logger.log('✅ Skema sinkron. Tab baru: ' + (r.tabBaru.join(', ') || '-') + ', kolom baru: ' + r.kolomBaru); }
+function sinkronSkema() { var r = sinkronSkema_(ss_()); PROPS.setProperty('SKEMA_VERSI', APP_VERSION); _PROP = null; bersihkanCache(); Logger.log('✅ Skema sinkron. Tab baru: ' + (r.tabBaru.join(', ') || '-') + ', kolom baru: ' + r.kolomBaru); }
 
 /** Data master awal: upsert berdasarkan id, tidak menimpa data yang sudah ada. */
 function isiDataAwal_() {
@@ -237,7 +240,7 @@ function migrasiPasien_(idOrUrl, tab, dryRun) {
 /* =====================================================================
  * DATA CONTOH (dummy) — agar semua modul bisa langsung dicoba.
  * isiDataContoh(): tambahkan 3 dokter, 3 pegawai, 64 pasien, jadwal, rekam medis,
- *   tagihan & pembayaran 6 bulan, paket cicilan, inventaris, pengeluaran, log WA.
+ *   tagihan & pembayaran 6 bulan (termasuk DP & pelunasan), obat & resep, inventaris, pengeluaran, log WA.
  *   Aman diulang (tidak menggandakan). Akun login TIDAK dibuat.
  * hapusDataContoh(): kosongkan kembali semua baris contoh (data asli tidak tersentuh).
  * ===================================================================== */
@@ -260,7 +263,7 @@ function hapusDataContoh() {
     var c = CC.dataContoh(CC.env.today(), CC.env.nowStr()), jml = 0;
     Object.keys(c).forEach(function (t) { if (t === 'bahan') return; c[t].forEach(function (r) { if (DB.get(t, r.id)) { DB.remove(t, r.id); jml++; } }); });
     // baris turunan yang dibuat saat mencoba aplikasi dengan data contoh
-    ['Tagihan', 'Pembayaran', 'Cicilan', 'Rencana_Perawatan', 'Jadwal', 'Rekam_Medis', 'Log_WA', 'Mutasi_Stok'].forEach(function (t) {
+    ['Tagihan', 'Pembayaran', 'Cicilan', 'Rencana_Perawatan', 'Jadwal', 'Rekam_Medis', 'Resep', 'Log_WA', 'Mutasi_Stok'].forEach(function (t) {
       DB.all(t).forEach(function (r) { if (/^PSN-D1\d{3}$/.test(String(r.pasien_id || ''))) { DB.remove(t, r.id); jml++; } });
     });
     return jml;

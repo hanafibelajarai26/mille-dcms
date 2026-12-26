@@ -45,7 +45,7 @@
   /* ---------------- Klien API ---------------- */
   var BACA = {};
   function aksiBaca(s) { s.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-  aksiBaca('auth.boot dash.data pasien.list pasien.cari pasien.get rm.list jadwal.list master.list tim.list klinik.get audit.list berkas.ambil modul.status kasir.notif');
+  aksiBaca('auth.boot dash.data pasien.list pasien.cari pasien.get rm.list jadwal.list master.list tim.list klinik.get audit.list berkas.ambil modul.status kasir.notif resep.list');
   function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
   ApiError.prototype = Object.create(Error.prototype);
 
@@ -65,7 +65,7 @@
           if (er.code === 'AUTH_REQUIRED' && action !== 'auth.login') Sesi.berakhir(er.message);
           throw new ApiError(er.code, er.message, er.fields);
         }
-        if (!BACA[action] && action !== 'batch') Data.setelahTulis(o.sesudah, res.sesudah);
+        if (!BACA[action] && action !== 'batch' && !o.tanpaSegar) Data.setelahTulis(o.sesudah, res.sesudah);   // tanpaSegar: tulisan yang tidak mengubah data layar (preferensi, log WA)
         return o.lengkap ? res : res.data;
       }, function (err) {
         if (!o.diam) Muat.selesai();
@@ -110,8 +110,12 @@
     ambil: function (a, p, o) {
       o = o || {}; var k = this.kunci(a, p), e = this.c[k], segar = o.ttl == null ? this.SEGAR : o.ttl;
       this.dipakai[k] = 1;
-      if (e && !o.paksa && !e.tulis) {
-        if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true);
+      if (e) e.u = Date.now();
+      /* v2.0.0: pindah menu setelah menyimpan juga seketika. Data sebelum simpan tampil dulu, versi baru
+         (biasanya sudah diambil di latar oleh setelahTulis) menggantikannya diam-diam. Hanya muatUlang()
+         di halaman yang baru saja menulis yang menunggu data terbaru. */
+      if (e && !o.paksa && !(e.tulis && Router.tunggu)) {
+        if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true).catch(function () { });
         return Promise.resolve(e.d);
       }
       return this._jaringan(a, p, k, false, o.paksa);
@@ -122,14 +126,14 @@
       if (this.inflight[k]) return this.inflight[k];
       var pp = segarkan ? Object.assign({ _fresh: true }, p || {}) : p;
       var pr = this._antre(a, pp, latar).then(function (d) {
-        delete self.inflight[k];
-        if (ep !== self.epoch && latar) return d;
+        if (self.inflight[k] === pr) delete self.inflight[k];
+        if (ep !== self.epoch) return self.inflight[k] || (latar ? d : self._jaringan(a, p, k, latar));     // ada simpan di tengah jalan: pakai data terbaru
         var lama = self.c[k], h = hashData(d);
-        self.c[k] = { d: d, t: Date.now(), h: h };
+        self.c[k] = { d: d, t: Date.now(), h: h, u: lama ? lama.u : 0 };
         self.simpanSesi();
         if (latar && lama && lama.h !== h && self.dipakai[k]) Router.segarkanDiam();
         return d;
-      }, function (er) { delete self.inflight[k]; if (latar) return null; throw er; });
+      }, function (er) { if (self.inflight[k] === pr) delete self.inflight[k]; throw er; });
       this.inflight[k] = pr; return pr;
     },
     _antre: function (a, p, diam) {
@@ -158,13 +162,21 @@
       }
     },
     setelahTulis: function (minta, hasil) {
-      this.epoch++; var c = this.c, self = this;
+      this.epoch++; this.inflight = {}; var c = this.c, self = this, ep = this.epoch;
       Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
-      (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
+      (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data), u: Date.now() }; });
+      /* v2.0.0: data yang baru-baru ini dibuka diambil ulang di latar dalam SATU batch → menu berikutnya sudah segar */
+      clearTimeout(this._tSegar);
+      this._tSegar = setTimeout(function () {
+        if (!Sesi.me || ep !== self.epoch) return;
+        Object.keys(self.c).filter(function (k) { var e = self.c[k]; return e.tulis && e.u && Date.now() - e.u < 1200000 && !/^(auth\.|berkas\.|pasien\.cari|kwitansi\.)/.test(k) && !self.inflight[k]; })
+          .sort(function (a, b) { return self.c[b].u - self.c[a].u; }).slice(0, 8)
+          .forEach(function (k) { var i = k.indexOf('|'); self._jaringan(k.slice(0, i), JSON.parse(k.slice(i + 1)), k, true).catch(function () { }); });
+      }, 350);
     },
     hapusSemua: function () { this.c = {}; this.inflight = {}; this.dipakai = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); } catch (e) { } },
     prefetch: function (daftar, segera) {
-      var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.c[k] && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); };
+      var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.c[k] && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true).catch(function () { }); }); };
       if (segera) f(); else if (W.requestIdleCallback) requestIdleCallback(f, { timeout: 2500 }); else setTimeout(f, 900);
     },
     simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).filter(function (k) { return k.indexOf('berkas.') !== 0; }).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } }, 1200),
@@ -188,10 +200,10 @@
   };
 
   /* ---------------- Router instan ---------------- */
-  var Halaman = {};
+  var Halaman = {}, LAMA = { cicilan: 'kasir' };          // v2.0.0: alamat menu lama → penggantinya
   W.HST = {};
   var Router = {
-    seq: 0, saatIni: null, el: null,
+    seq: 0, saatIni: null, el: null, tunggu: false,
     daftar: function (id, def) { Halaman[id] = def; },
     urai: function () {
       var h = (location.hash || '').replace(/^#\/?/, ''), q = {}, bagian = h.split('?');
@@ -200,13 +212,15 @@
       return { id: seg[0] || 'dashboard', param: seg.slice(1), q: q };
     },
     ke: function (h) { if (location.hash === h) this.tampilkan(); else location.hash = h; },
-    tampilkan: function (diam) {
-      var self = this, r = this.urai(), def = Halaman[r.id];
+    tampilkan: function (diam, tunggu) {
+      var self = this, r = this.urai(), def;
+      if (LAMA[r.id]) { history.replaceState(null, '', '#/' + LAMA[r.id]); r = this.urai(); }
+      def = Halaman[r.id];
       var menu = (Sesi.boot && Sesi.boot.menu) || [];
       var izin = menu.some(function (m) { return m.id === r.id; }) || def && def.bebas;
       if (!def || !izin) { r = { id: 'dashboard', param: [], q: {} }; def = Halaman.dashboard; if (location.hash && location.hash !== '#/dashboard') history.replaceState(null, '', '#/dashboard'); }
       var seq = ++this.seq, isi = $('#isi'); if (!isi) return;
-      this.saatIni = r;
+      this.saatIni = r; this.tunggu = !!tunggu; this.tertunda = false; Data.dipakai = {};
       if (W.Shell) Shell.tandaiMenu(r.id, def);
       var wadah = D.createElement('div'); wadah.className = 'isi-hal';
       var pend = [], ctx = {
@@ -223,6 +237,8 @@
       Promise.resolve().then(function () { return def.render(ctx); }).then(function () {
         clearTimeout(tSkel);
         if (seq !== self.seq) return;
+        self.tunggu = false;
+        var tabI = W.Shell && Shell.tabInduk ? Shell.tabInduk(r.id) : ''; if (tabI) wadah.insertAdjacentHTML('afterbegin', tabI);
         if (diam) wadah.style.animation = 'none';
         isi.innerHTML = ''; isi.appendChild(wadah);
         if (diam) W.scrollTo(0, gulir); else W.scrollTo(0, 0);
@@ -237,8 +253,13 @@
         console.error(er);
       });
     },
-    segarkanDiam: debounce(function () { if (Sesi.me && !UI.adaSheet()) Router.tampilkan(true); }, 120),
-    muatUlang: function () { this.tampilkan(true); }
+    segarkanDiam: debounce(function () {
+      if (!Sesi.me) return;
+      var a = D.activeElement, ketik = a && a.closest && a.closest('#isi') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search';
+      if (UI.adaSheet() || ketik) { Router.tertunda = true; if (ketik) a.addEventListener('blur', function () { setTimeout(function () { if (Router.tertunda) Router.segarkanDiam(); }, 200); }, { once: true }); return; }   // jangan mengganggu yang sedang mengisi
+      Router.tampilkan(true);
+    }, 120),
+    muatUlang: function () { this.tampilkan(true, true); }
   };
   function kerangka(jenis) {
     var b = function (h, w) { return '<div class="sk" style="height:' + h + 'px;' + (w ? 'width:' + w : '') + '"></div>'; };
@@ -269,8 +290,8 @@
         tutup: function (simpanDraf) {
           if (tertutup) return; tertutup = true;
           if (o.draf && !simpanDraf) { try { sessionStorage.removeItem('draf_' + o.draf); } catch (e) { } }
-          lapis.classList.remove('buka'); self.tumpukan.pop(); setTimeout(function () { lapis.remove(); }, 220);
-          if (!self.tumpukan.length) D.body.style.overflow = '';
+          lapis.classList.remove('buka'); var ti = self.tumpukan.indexOf(api); if (ti >= 0) self.tumpukan.splice(ti, 1); setTimeout(function () { lapis.remove(); }, 220);
+          if (!self.tumpukan.length) { D.body.style.overflow = ''; if (Router.tertunda) Router.segarkanDiam(); }
           if (o.saatTutup) o.saatTutup();
         },
         tombol: function (i) { return lapis.querySelector('[data-b="' + i + '"]'); }

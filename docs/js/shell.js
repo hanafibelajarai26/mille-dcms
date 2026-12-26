@@ -85,7 +85,7 @@
       var self = this;
       UI.konfirmasi({ judul: 'Keluar dari aplikasi?', pesan: 'Sesi di perangkat ini akan diakhiri.', ok: 'Log out' }).then(function (y) {
         if (!y) return;
-        T('auth.logout', {}, { diam: true }).catch(function () { });
+        T('auth.logout', {}, { diam: true, tanpaSegar: true }).catch(function () { });
         Sesi.hapus(); self.keLogin();
       });
     },
@@ -122,7 +122,7 @@
       var n = parseInt(w.slice(1), 16), gelap = function (x) { return Math.max(0, Math.round(x * .8)); };
       r.setProperty('--primary-hover', '#' + [n >> 16, (n >> 8) & 255, n & 255].map(gelap).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''));
     },
-    simpanPref: M.debounce(function () { if (Sesi.me) T('pref.simpan', { sidebar: Shell.sb, lipat: Shell.lipat, tema: Shell.tema }, { diam: true }).catch(function () { }); }, 800),
+    simpanPref: M.debounce(function () { if (Sesi.me) T('pref.simpan', { sidebar: Shell.sb, lipat: Shell.lipat, tema: Shell.tema }, { diam: true, tanpaSegar: true }).catch(function () { }); }, 800),
 
     /* ---------------- Kerangka shell ---------------- */
     gambar: function () {
@@ -144,17 +144,15 @@
       this.gambarMenu();
       this.pasangEvent();
       this.prefetchPeran();
-      this.pantauKasir();
-      if (W.InboxWA) InboxWA.pantau();                                   // v1.6.0: angka merah Inbox WA
+      this.pantau();
     },
     /* v1.4.0: notifikasi menu Kasir — badge + pemberitahuan saat ada pasien baru berstatus "Menunggu Kasir" */
     pantauKasir: function () {
-      var self = this; clearInterval(W._pollKasir); clearTimeout(W._awalKasir);
+      var self = this; this._cekKasir = null;
       if (!Sesi.boot || !Sesi.boot.menu.some(function (m) { return m.id === 'kasir'; })) return;
       var kenal = null;
       var cek = function () {
-        if (D.hidden || !Sesi.me || !$('#sb')) return;
-        API.panggil('kasir.notif', {}, { diam: true }).then(function (r) {
+        Data._antre('kasir.notif', {}, true).then(function (r) {
           var baru = kenal ? r.menunggu.filter(function (m) { return !kenal[m.jadwal_id]; }) : [];
           kenal = {}; r.menunggu.forEach(function (m) { kenal[m.jadwal_id] = 1; });
           self.badgeKasir(r.jumlah);
@@ -164,10 +162,42 @@
           if (diKasir && !UI.adaSheet()) Router.muatUlang();
         }).catch(function () { });
       };
-      W._awalKasir = setTimeout(cek, 2500);
-      W._pollKasir = setInterval(cek, 45000);
-      if (!W._visKasir) { W._visKasir = true; D.addEventListener('visibilitychange', function () { if (!D.hidden && Shell._cekKasir) Shell._cekKasir(); }); }
       this._cekKasir = cek;
+    },
+    /* v2.0.0: SATU denyut untuk semua pemantauan (kasir, pesan masuk, papan jadwal) → 1 batch per denyut.
+       45 dtk saat dipakai, 2 menit saat layar didiamkan, berhenti saat tab tersembunyi. */
+    pantau: function () {
+      var self = this, terakhir = 0;
+      this.pantauKasir(); if (W.InboxWA) InboxWA.pantau();
+      var denyut = function (paksa) {
+        if (D.hidden || !Sesi.me || !$('#sb')) return;
+        var jeda = Date.now() - (W._gerak || 0) > 120000 ? 118000 : 43000;
+        if (!paksa && Date.now() - terakhir < jeda) return;
+        terakhir = Date.now();
+        if (self._cekKasir) self._cekKasir();
+        if (W.InboxWA && InboxWA.aktif) InboxWA.cek();
+        if (Router.saatIni && Router.saatIni.id === 'jadwal') { var h = W.HST.jadwal || {}, p = { tgl: h.tgl || F.hariIni() }; Data._jaringan('jadwal.list', p, Data.kunci('jadwal.list', p), true).catch(function () { }); }
+      };
+      clearInterval(W._denyut); clearTimeout(W._awalDenyut);
+      W._awalDenyut = setTimeout(function () { denyut(true); }, 3000);
+      W._denyut = setInterval(denyut, 15000);
+      this._denyutKini = denyut;
+      if (!W._visDenyut) {
+        W._visDenyut = true; W._gerak = Date.now();
+        ['pointerdown', 'keydown', 'mousemove', 'touchstart'].forEach(function (ev) { D.addEventListener(ev, function () { W._gerak = Date.now(); }, { passive: true }); });
+        D.addEventListener('visibilitychange', function () { if (!D.hidden && Shell._denyutKini) { W._gerak = Date.now(); Shell._denyutKini(true); } });
+      }
+    },
+    /* v2.0.0: menu yang disatukan. Anak menu (induk) tampil sebagai tab di atas halaman induknya. */
+    keluarga: function (id) {
+      var menu = (Sesi.boot && Sesi.boot.menu) || [], me = menu.filter(function (m) { return m.id === id; })[0]; if (!me) return [];
+      var pokok = me.induk && menu.some(function (m) { return m.id === me.induk; }) ? me.induk : id;
+      return menu.filter(function (m) { return m.id === pokok || m.induk === pokok; });
+    },
+    pokok: function (id) { var k = this.keluarga(id); return k.length > 1 ? k.filter(function (m) { return !m.induk; })[0].id : id; },
+    tabInduk: function (id) {
+      var k = this.keluarga(id), LBL = { wa: 'Pengingat & Template', laporan: 'Laporan' }; if (k.length < 2) return '';
+      return '<nav class="tab-induk" aria-label="Bagian halaman">' + k.map(function (m) { return '<a href="#/' + m.id + '" data-id="' + m.id + '" class="' + (m.id === id ? 'aktif' : '') + '">' + ik(m.ikon, 'k') + esc(LBL[m.id] || m.label) + (m.id === 'inbox' && W.InboxWA && InboxWA._n ? '<span class="jml-ib">' + InboxWA._n + '</span>' : '') + '</a>'; }).join('') + '</nav>';
     },
     badgeKasir: function (n) {
       if (Sesi.boot) { Sesi.boot.badge = Sesi.boot.badge || {}; Sesi.boot.badge.kasir = n; }
@@ -184,7 +214,8 @@
         var jml = m.id === 'jadwal' && b.badge && b.badge.jadwal ? '<span class="jml">' + b.badge.jadwal + '</span>' : m.id === 'kasir' ? jmlKasir(b) : '';
         return '<a class="nav-a" href="#/' + m.id + '" data-id="' + m.id + '" data-label="' + esc(m.label) + '">' + ik(m.ikon) + '<span class="sb-teks">' + esc(m.label) + '</span>' + (m.fase ? '<span class="fase">' + LBL_FASE[m.fase] + '</span>' : jml) + '</a>';
       };
-      var utama = b.menu.filter(function (m) { return !m.grup; }), atur = b.menu.filter(function (m) { return m.grup === 'pengaturan'; });
+      var tampak = function (m) { return self.pokok(m.id) === m.id; };
+      var utama = b.menu.filter(function (m) { return !m.grup && tampak(m); }), atur = b.menu.filter(function (m) { return m.grup === 'pengaturan'; });
       var lipatan = function (id, judul, isi) {
         return '<div class="sb-grup"><span>' + judul + '</span><button data-lipat="' + id + '" aria-label="Buka/tutup ' + judul + '">' + ik(self.lipat[id] ? 'chevron-down' : 'chevron-up', 'k') + '</button></div><div class="lipat-isi ' + (self.lipat[id] ? 'tutup' : '') + '" style="max-height:600px" data-isi="' + id + '">' + isi + '</div>';
       };
@@ -275,6 +306,7 @@
       inp.addEventListener('blur', function () { setTimeout(tutup, 150); });
     },
     tandaiMenu: function (id) {
+      id = this.pokok(id);
       $$('#sb .nav-a, #bawahnav a').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-id') === id); });
       var diBawah = $$('#bawahnav a').some(function (a) { return a.getAttribute('data-id') === id; });
       var l = $('#btnLainnya'); if (l) l.classList.toggle('aktif', !diBawah);
@@ -306,7 +338,7 @@
     },
     lainnya: function () {
       var b = Sesi.boot, self = this, bawah = b.bawah || [];
-      var sisa = b.menu.filter(function (m) { return bawah.indexOf(m.id) < 0; });
+      var sisa = b.menu.filter(function (m) { return bawah.indexOf(m.id) < 0 && self.pokok(m.id) === m.id; });
       var s = UI.sheet({
         judul: 'Menu lainnya',
         isi: '<div class="list-sederhana">' + sisa.map(function (m) { return '<div><a href="#/' + m.id + '" class="baris grow" style="min-height:44px" data-tutup>' + ik(m.ikon) + '<span class="grow tebal">' + esc(m.label) + '</span>' + (m.fase ? '<span class="badge">' + LBL_FASE[m.fase] + '</span>' : ik('chevron-right', 'k')) + '</a></div>'; }).join('') +
@@ -334,11 +366,12 @@
       if (ok) { if (el) { el.remove(); UI.toast('Koneksi kembali tersambung.'); } return; }
       if (!el) { el = D.createElement('div'); el.id = 'offline'; el.className = 'offline banner kuning'; el.innerHTML = ik('wifi-off') + '<span>Koneksi terputus. Isian formulir tetap tersimpan.</span>'; D.body.appendChild(el); }
     },
-    /* Ambil lebih dulu data 4 menu teratas milik peran saat idle */
+    /* v2.0.0: seluruh menu milik peran diambil lebih dulu saat idle (2 gelombang) → klik menu pertama pun tidak menunggu */
     prefetchPeran: function () {
-      var b = Sesi.boot, daftar = [];
-      b.menu.filter(function (m) { return !m.fase; }).slice(0, 5).forEach(function (m) { var d = Halaman[m.id]; if (d && d.muat) daftar = daftar.concat(d.muat({}, [])); });
-      Data.prefetch(daftar);
+      var b = Sesi.boot, kumpul = function (ms) { return ms.reduce(function (a, m) { var d = Halaman[m.id]; return d && d.muat ? a.concat(d.muat({}, [])) : a; }, []); };
+      var harian = b.menu.filter(function (m) { return !m.grup; }), atur = b.menu.filter(function (m) { return m.grup; });
+      Data.prefetch(kumpul(harian));
+      clearTimeout(W._pfLanjut); W._pfLanjut = setTimeout(function () { if (Sesi.me) Data.prefetch(kumpul(atur)); }, 6000);
     }
   };
   function jmlKasir(b) { var n = b.badge && b.badge.kasir; return n ? '<span class="jml jml-kasir" title="' + n + ' pasien menunggu kasir">' + n + '</span>' : ''; }

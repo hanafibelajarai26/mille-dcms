@@ -43,17 +43,18 @@
    * ===================================================================== */
   var TAB = [['ringkas', 'Ringkasan', 'plug'], ['google', 'Login Google', 'log-in'], ['wa', 'WhatsApp', 'message-circle'], ['ai', 'AI', 'sparkles'], ['telegram', 'Telegram', 'bot']];
   var KET_NOTIF = {
-    h1: 'Pengingat jadwal kunjungan sebelum hari H.', kontrol: 'Ajakan kontrol rutin (ortho sesuai interval paket, scaling tiap 6 bulan).',
-    cicilan_h3: 'Pengingat cicilan beberapa hari sebelum jatuh tempo.', cicilan_h0: 'Pengingat cicilan tepat di hari jatuh tempo.', tunggakan: 'Penagihan halus cicilan yang lewat jatuh tempo (maks. sekali sebulan).',
+    h1: 'Pengingat jadwal kunjungan sebelum hari H.', kontrol: 'Ajakan kontrol rutin (ortho tiap 4 minggu, scaling tiap 6 bulan).',
+    pelunasan: 'Pengingat halus untuk pasien yang sudah DP tetapi belum melunasi (maks. sekali sebulan).',
     jadwal_baru: 'Konfirmasi langsung saat Admin membuat jadwal baru (khusus mode otomatis).', bayar: 'Ucapan terima kasih + nomor kwitansi setelah pembayaran (khusus mode otomatis).'
   };
 
   Router.daftar('integrasi', {
     judul: 'Integrasi',
+    muat: function () { return [['integrasi.status', {}]]; },
     render: function (ctx) {
       pasangGaya();
       var h = W.HST.integrasi = W.HST.integrasi || { tab: 'ringkas' };
-      return API.panggil('integrasi.status', {}).then(function (d) {
+      return Q('integrasi.status', {}, { ttl: 0 }).then(function (d) {
         if (ctx.basi()) return;
         var head = '<div class="hal-head"><div><div class="h1">Integrasi</div><div class="sub">Sambungkan Login Google, WhatsApp, AI, dan bot Telegram dari satu tempat. Kunci & token disimpan aman di server (Script Properties) dan hanya tampil tersamar.</div></div></div>';
         var tabs = '<div class="tabs" style="margin-bottom:14px">' + TAB.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (h.tab === t[0] ? 'aktif' : '') + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
@@ -137,7 +138,7 @@
       '<form class="kartu tumpuk" id="igNotif" onsubmit="return false"><div class="kartu-head"><h2>' + ik('bell') + ' Notifikasi yang dikirim</h2></div><div class="ig-notif">' +
       Object.keys(KET_NOTIF).map(function (k) { var lbl = (w.template.filter(function (t) { return t.jenis === k; })[0] || {}).label || k; return '<label><input type="checkbox" name="a_' + k + '"' + (n.aktif[k] ? ' checked' : '') + '><span><b>' + esc(lbl) + '</b><span class="muted kecil" style="display:block">' + esc(KET_NOTIF[k]) + '</span></span></label>'; }).join('') + '</div>' +
       '<div class="form-grid dua"><div class="field" data-f="hari_jadwal"><label>Pengingat jadwal dikirim</label>' + pilihan('hari_jadwal', 1, 3, n.hari_jadwal, function (i) { return i === 1 ? 'H-1 (sehari sebelum)' : 'H-' + i + ' (' + i + ' hari sebelum)'; }) + '<div class="bantu">Sesuaikan kata "besok" di template bila memilih H-2/H-3.</div></div>' +
-      '<div class="field" data-f="hari_cicilan"><label>Pengingat cicilan dikirim</label>' + pilihan('hari_cicilan', 1, 7, n.hari_cicilan, function (i) { return 'H-' + i + ' sebelum jatuh tempo'; }) + '</div></div>' +
+      '<div class="field" data-f="hari_pelunasan"><label>Pengingat pelunasan dikirim</label><select class="in" name="hari_pelunasan">' + [7, 14, 21, 30, 60, 90].concat(n.hari_pelunasan).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }).map(function (v) { return '<option value="' + v + '"' + (v === n.hari_pelunasan ? ' selected' : '') + '>' + v + ' hari setelah pembayaran terakhir</option>'; }).join('') + '</select>' + '</div></div>' +
       '<label class="cek"><input type="checkbox" name="kirim_harian"' + (n.kirim_harian ? ' checked' : '') + '> Kirim pengingat otomatis setiap hari tanpa ditekan (mode otomatis)</label>' +
       '<div class="field" data-f="jam_kirim" style="max-width:320px"><label>Mulai kirim pukul</label>' + pilihan('jam_kirim', 6, 20, n.jam_kirim, function (i) { return (i < 10 ? '0' : '') + i + '.00 WIB'; }) + '</div>' +
       '<div class="baris" style="justify-content:flex-end"><button class="btn" id="igSimpanNotif">' + ik('check') + 'Simpan pengaturan notifikasi</button></div></form>' +
@@ -176,7 +177,7 @@
     ctx.on('click', '#igSimpanNotif', function (e, b) {
       var f = M.ambilForm($('#igNotif', el)), aktif = {};
       Object.keys(KET_NOTIF).forEach(function (k) { aktif[k] = !!f['a_' + k]; });
-      var notif = { aktif: aktif, hari_jadwal: +f.hari_jadwal, hari_cicilan: +f.hari_cicilan, kirim_harian: !!f.kirim_harian, jam_kirim: +f.jam_kirim };
+      var notif = { aktif: aktif, hari_jadwal: +f.hari_jadwal, hari_pelunasan: +f.hari_pelunasan, kirim_harian: !!f.kirim_harian, jam_kirim: +f.jam_kirim };
       UI.kirim(b, $('#igNotif', el), function () { return T('integrasi.waNotif', { notif: notif }); }).then(function (r) { UI.toast(r.peringatan || 'Pengaturan notifikasi disimpan.', r.peringatan ? 'info' : 'ok'); Router.muatUlang(); }).catch(function () { });
     });
     ctx.on('click', '[data-simpan-tpl]', function (e, b) {

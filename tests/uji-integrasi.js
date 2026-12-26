@@ -87,11 +87,11 @@ FAKE['api.fonnte.com/send'] = () => ({ code: 200, body: { status: true, detail: 
 r = S.post('integrasi.ujiWA', { kirim_ke: '0812 1111 2222' }, T);
 const uw = ok(r, 'uji koneksi Fonnte + kirim pesan tes');
 cek('hasil uji berisi status perangkat & terkirim', uw && uw.status === 'connect' && uw.terkirim === true);
-r = S.post('integrasi.waNotif', { mode: 'otomatis', notif: { aktif: { h1: true, kontrol: true, cicilan_h3: false, cicilan_h0: true, tunggakan: true, jadwal_baru: true, bayar: true }, hari_jadwal: 2, hari_cicilan: 3, kirim_harian: true, jam_kirim: 0 } }, T);
+r = S.post('integrasi.waNotif', { mode: 'otomatis', notif: { aktif: { h1: true, kontrol: true, pelunasan: false, jadwal_baru: true, bayar: true }, hari_jadwal: 2, hari_pelunasan: 14, kirim_harian: true, jam_kirim: 0 } }, T);
 cek('jam kirim di luar 06–20 ditolak', !r.ok && r.error.fields.jam_kirim);
-r = S.post('integrasi.waNotif', { mode: 'otomatis', notif: { aktif: { h1: true, kontrol: true, cicilan_h3: false, cicilan_h0: true, tunggakan: true, jadwal_baru: true, bayar: true }, hari_jadwal: 2, hari_cicilan: 3, kirim_harian: true, jam_kirim: 6 } }, T);
+r = S.post('integrasi.waNotif', { mode: 'otomatis', notif: { aktif: { h1: true, kontrol: true, pelunasan: false, jadwal_baru: true, bayar: true }, hari_jadwal: 2, hari_pelunasan: 14, kirim_harian: true, jam_kirim: 6 } }, T);
 const nw = ok(r, 'pengaturan notifikasi + mode otomatis disimpan');
-cek('nilai notifikasi tersimpan', nw && nw.mode === 'otomatis' && nw.notif.hari_jadwal === 2 && nw.notif.aktif.cicilan_h3 === false && nw.notif.aktif.bayar === true);
+cek('nilai notifikasi tersimpan', nw && nw.mode === 'otomatis' && nw.notif.hari_jadwal === 2 && nw.notif.aktif.pelunasan === false && nw.notif.hari_pelunasan === 14 && nw.notif.aktif.bayar === true);
 // jadwal baru → konfirmasi otomatis
 const tglLusa = new Date(Date.now() + 2 * 864e5 + 7 * 3600e3).toISOString().slice(0, 10);
 const jd = S.post('jadwal.simpan', { data: { pasien_id: ps.id, dokter_id: dok.id, tanggal: tglLusa, jam: '10:00', jenis: 'Konsultasi' } }, TA).data;
@@ -105,7 +105,7 @@ const rmB = S.post('rm.simpan', { data: { pasien_id: ps.id, jenis: 'Baru', keluh
 const byr = S.post('kasir.bayar', { tagihan_id: rmB.tagihan_id, metode: 'Tunai' }, TA).data;
 cek('pembayaran → pesan terima kasih berisi no. kwitansi', !!byr && S.sheets.Log_WA.data.some(rw => rw[3] === 'bayar' && rw[7].indexOf(byr.no_kwitansi) >= 0));
 // event nonaktif → tidak dikirim
-S.post('integrasi.waNotif', { notif: { aktif: { h1: true, kontrol: true, cicilan_h3: false, cicilan_h0: true, tunggakan: true, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_cicilan: 3, kirim_harian: true, jam_kirim: 6 } }, T);
+S.post('integrasi.waNotif', { notif: { aktif: { h1: true, kontrol: true, pelunasan: false, jadwal_baru: false, bayar: false }, hari_jadwal: 1, hari_pelunasan: 14, kirim_harian: true, jam_kirim: 6 } }, T);
 const n0 = S.sheets.Log_WA.data.length;
 S.post('jadwal.simpan', { data: { pasien_id: ps.id, dokter_id: dok.id, tanggal: tglLusa, jam: '13:00', jenis: 'Kontrol' } }, TA);
 cek('notifikasi dimatikan → tidak masuk antrean', S.sheets.Log_WA.data.length === n0);
