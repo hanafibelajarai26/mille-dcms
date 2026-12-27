@@ -1,4 +1,4 @@
-# Mille Dental Care Management System (MDCMS) v2.0.0
+# Mille Dental Care Management System (MDCMS) v2.1.0
 
 Aplikasi manajemen klinik gigi: jadwal & antrean, pasien, rekam medis (odontogram FDI, riwayat lama),
 master data, tim klinik, profil klinik, kasir & kwitansi ber-QR, DP & pelunasan, pengingat WhatsApp,
@@ -6,6 +6,7 @@ obat, resep & stok, serta keuangan & laporan. Semua modul PRD v1.3 (Fase 1–4) 
 v1.3.0 menambah menu **Integrasi**: Login Google, WhatsApp Fonnte + pengaturan notifikasi, AI multi-penyedia, dan bot Telegram.
 v1.4.0 (revisi 11 poin) merapikan alur jadwal → kasir → kwitansi WhatsApp, template WA kustom/AI, dan logo bank.
 v1.5.0 (revisi 5 poin): status Selesai terkunci, urutan antrean, menu **Tanya AI**, antrean di atas grafik (HP), dan Shift 1/2.
+v2.1.0: tampilan baru sage, krem, dan tembaga (PRD 7A). **Hanya folder `docs/` yang berubah**; backend tetap v2.0.0.
 v2.0.0: menu disederhanakan, stok obat & resep, DP & pelunasan pengganti cicilan, kwitansi langsung tampil (cetak/PDF/WhatsApp),
 papan jadwal berwarna, jenis kunjungan bebas, dan semua menu terbuka tanpa jeda.
 v1.9.0: AI WA/Telegram menjawab sesuai konteks pesan terbaru (template reservasi tidak diulang), pemasukan lain di Bendahara,
@@ -81,6 +82,15 @@ Setelah edit langsung di Sheets: jalankan `bersihkanCache` (atau `sinkronSkema` 
 - Mode Demo otomatis berisi data contoh (64 pasien, jadwal, rekam medis, resep, tagihan, DP, stok, WA).
 - Backend asli: jalankan `isiDataContoh` dari editor untuk mencoba semua modul, lalu `hapusDataContoh`
   sebelum klinik mulai dipakai sungguhan (hanya menghapus data berawalan `PSN-D1…` dan turunannya).
+
+## Pembaruan v2.1.0 (tampilan saja)
+
+1. **Gaya baru di semua halaman:** kartu krem timbul, latar sage bergelombang, aksen tembaga, dan sidebar dengan menu aktif berbentuk pil. Tema terang dan gelap.
+2. **Fungsi tidak berubah:** berkas `backend/`, `shared/logika.js`, dan database sama persis dengan v2.0.0. Tidak perlu deploy ulang Apps Script.
+3. **Pasang:** ganti isi folder `docs/` (pertahankan `docs/js/config.js`), lalu commit dan push.
+4. **Nomor versi:** halaman masuk dan Akun tetap menulis v2.0.0 karena itu nomor logika dan server. Versi aset frontend (`VERSI_ASET` di `tools/build.js`) adalah 2.1.0.
+5. **Warna aksen** di Profil Klinik tetap berfungsi. Nilai bawaan `#1F5A73` kini tampil sebagai palet baru; di kwitansi warnanya tetap seperti semula.
+6. **Komposisi Tindakan:** warna kategori bawaan ditampilkan dalam palet baru. Kategori yang warnanya dipilih Owner sendiri memakai warna pilihan itu.
 
 ## Pembaruan v2.0.0 (penyederhanaan, obat & resep, DP & pelunasan)
 

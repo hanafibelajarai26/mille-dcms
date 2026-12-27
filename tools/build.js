@@ -14,6 +14,8 @@ const tulis = (p, s) => fs.writeFileSync(path.join(R, p), s);
 // 1. logika bersama
 const logika = baca('shared/logika.js');
 const VERSI = (logika.match(/CC\.VERSI = '([^']+)'/) || [])[1];
+// Versi aset frontend. Rilis yang hanya mengubah tampilan menaikkan nomor ini saja; logika & backend tetap memakai VERSI.
+const VERSI_ASET = '2.1.0';
 const kepala = '/* SALINAN OTOMATIS dari shared/logika.js — JANGAN DIEDIT. Jalankan: node tools/build.js */\n';
 tulis('backend/Logika.gs', kepala + logika);
 tulis('docs/js/logika.js', kepala + logika);
@@ -45,9 +47,9 @@ if (fs.existsSync(dirIkon)) {
 } else console.warn('⚠️  folder ikon tidak ditemukan, ikon.js tidak diperbarui');
 
 // 3. versi aset
-let sw = baca('docs/sw.js').replace(/const VERSI = '[^']*'/, `const VERSI = '${VERSI}'`);
+let sw = baca('docs/sw.js').replace(/const VERSI = '[^']*'/, `const VERSI = '${VERSI_ASET}'`);
 tulis('docs/sw.js', sw);
-let html = baca('docs/index.html').replace(/\?v=[\w.\-]+/g, '?v=' + VERSI);
+let html = baca('docs/index.html').replace(/\?v=[\w.\-]+/g, '?v=' + VERSI_ASET);
 tulis('docs/index.html', html);
 
 // 4. cek sintaks
@@ -56,5 +58,5 @@ const cek = d => fs.readdirSync(path.join(R, d)).filter(f => /\.(js|gs)$/.test(f
   try { new vm.Script(baca(d + '/' + f), { filename: d + '/' + f }); } catch (e) { gagal++; console.error('✗', d + '/' + f, e.message); }
 });
 ['backend', 'docs', 'docs/js', 'shared', 'tools', 'tests'].forEach(d => fs.existsSync(path.join(R, d)) && cek(d));
-console.log(gagal ? `✗ ${gagal} berkas gagal cek sintaks` : `✓ build ${VERSI} selesai, sintaks OK`);
+console.log(gagal ? `✗ ${gagal} berkas gagal cek sintaks` : `✓ build ${VERSI} (aset ${VERSI_ASET}) selesai, sintaks OK`);
 process.exit(gagal ? 1 : 0);

@@ -302,8 +302,9 @@
           M.isiForm(f, s);
           var pv = function () {
             var v = M.ambilForm(f);
-            $('#pvSb', ctx.el).style.background = v.warna_aksen;
-            $('#pvSb', ctx.el).innerHTML = '<div class="baris">' + logoHTML(v.logo, v.nama_klinik, 36) + '<b class="grow trunc">' + esc(v.nama_klinik || 'Nama klinik') + '</b></div><div class="nav-a aktif" style="border-radius:999px;color:' + esc(v.warna_aksen) + '">' + ik('layout-dashboard') + 'Overview</div><div class="nav-a">' + ik('calendar') + 'Jadwal</div>';
+            var aks = v.warna_aksen.toUpperCase() === '#1F5A73' ? '' : v.warna_aksen;   // v2.1.0: warna bawaan = palet baru
+            $('#pvSb', ctx.el).style.background = aks;
+            $('#pvSb', ctx.el).innerHTML = '<div class="baris">' + logoHTML(v.logo, v.nama_klinik, 36) + '<b class="grow trunc">' + esc(v.nama_klinik || 'Nama klinik') + '</b></div><div class="nav-a aktif" style="border-radius:999px;color:' + esc(aks) + '">' + ik('layout-dashboard') + 'Overview</div><div class="nav-a">' + ik('calendar') + 'Jadwal</div>';
             $('#pvKw', ctx.el).innerHTML = '<div class="baris" style="border-bottom:2px solid ' + esc(v.warna_aksen) + ';padding-bottom:8px;margin-bottom:8px">' + logoHTML(v.logo, v.nama_klinik, 36) + '<div class="grow"><b style="font-size:14px;color:' + esc(v.warna_aksen) + '">' + esc(v.nama_klinik) + '</b><div>' + esc(v.alamat || 'Alamat klinik') + '</div><div>' + esc([v.telepon, v.email].filter(Boolean).join(' · ')) + '</div></div></div><div class="baris antara"><b>KWITANSI</b><span class="mono">KW/2026/0001</span></div><div class="baris antara" style="margin-top:6px"><span>Scaling & polishing</span><span>Rp 350.000</span></div><div class="muted" style="margin-top:8px">Contoh tampilan kwitansi (modul Kasir Fase 2)</div>';
           };
           f.addEventListener('input', pv); pv();

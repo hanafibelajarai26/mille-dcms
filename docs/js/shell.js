@@ -115,10 +115,12 @@
       this.terapkanTema((b.pref && b.pref.tema) || 'terang');
       this.terapkanAksen(b.klinik.warna);
     },
-    terapkanTema: function (t) { this.tema = t === 'gelap' ? 'gelap' : 'terang'; D.documentElement.setAttribute('data-tema', this.tema); try { localStorage.setItem('mdcms_tema', this.tema); } catch (e) { } var m = $('meta[name=theme-color]'); if (m) m.content = this.tema === 'gelap' ? '#0B1D27' : '#1F5A73'; },
+    terapkanTema: function (t) { this.tema = t === 'gelap' ? 'gelap' : 'terang'; D.documentElement.setAttribute('data-tema', this.tema); try { localStorage.setItem('mdcms_tema', this.tema); } catch (e) { } var m = $('meta[name=theme-color]'); if (m) m.content = this.tema === 'gelap' ? '#1A2C2E' : '#3E5A5C'; },
     terapkanAksen: function (w) {
       if (!/^#[0-9a-fA-F]{6}$/.test(w || '')) return;
-      var r = D.documentElement.style; r.setProperty('--primary', w);
+      var r = D.documentElement.style;
+      if (w.toUpperCase() === '#1F5A73') { ['--primary', '--primary-hover', '--on-primary', '--tautan'].forEach(function (k) { r.removeProperty(k); }); return; }   // v2.1.0: warna bawaan mengikuti palet baru
+      r.setProperty('--primary', w); r.setProperty('--on-primary', '#fff');
       var n = parseInt(w.slice(1), 16), gelap = function (x) { return Math.max(0, Math.round(x * .8)); };
       r.setProperty('--primary-hover', '#' + [n >> 16, (n >> 8) & 255, n & 255].map(gelap).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''));
     },

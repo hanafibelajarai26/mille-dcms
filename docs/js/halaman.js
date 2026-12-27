@@ -31,6 +31,9 @@
   /* =====================================================================
    * GRAFIK SVG (tanpa pustaka)
    * ===================================================================== */
+  /* v2.1.0: warna kategori BAWAAN ditampilkan dalam palet baru; warna yang dipilih Owner sendiri tetap dipakai apa adanya. */
+  var PAI = { '#4E7A93': '#3F6F6C', '#2F5DA8': 'var(--pai-kopi)', '#3E8E6E': '#86AFA6', '#D9825B': '#D98E4E', '#5FAE8F': '#B5C7BE', '#E9B949': '#E8C9A0', '#8A6FB0': '#24474A', '#B8CAD6': '#EFE3D0' };
+  function warnaPai(w) { return PAI[String(w || '').toUpperCase()] || w; }
   var Grafik = {
     area: function (data, seri) {
       var lebarL = W.innerWidth || 390, w = Math.round(Math.max(300, Math.min(760, lebarL < 900 ? lebarL - 64 : (lebarL - (Shell.sb === 'penuh' ? 248 : 76) - 48) * (lebarL >= 1100 ? .62 : 1) - 40))), h = 170, kiri = 28, bawah = 140, atas = 18, n = data.length;
@@ -42,21 +45,25 @@
       var isi = seri.map(function (s, si) {
         var j = jalur(s.k), puncak = 0; data.forEach(function (d, i) { if ((d[s.k] || 0) > (data[puncak][s.k] || 0)) puncak = i; });
         var px = x(puncak), py = y(data[puncak][s.k] || 0);
-        return '<defs><linearGradient id="g' + si + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + s.w + '" stop-opacity=".22"/><stop offset="1" stop-color="' + s.w + '" stop-opacity="0"/></linearGradient></defs>' +
+        return '<defs><linearGradient id="g' + si + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + s.w + '" stop-opacity=".72"/><stop offset="1" stop-color="' + s.w + '" stop-opacity=".12"/></linearGradient></defs>' +
           '<path d="' + j + ' L' + x(n - 1) + ' ' + bawah + ' L' + x(0) + ' ' + bawah + ' Z" fill="url(#g' + si + ')"/><path d="' + j + '" fill="none" stroke="' + s.w + '" stroke-width="2.4" stroke-linecap="round"/>' +
-          (data[puncak][s.k] ? '<circle cx="' + px + '" cy="' + py + '" r="3.5" fill="' + s.w + '"/><rect x="' + Math.min(w - 64, Math.max(kiri, px - 30)) + '" y="' + Math.max(0, py - 22) + '" width="60" height="16" rx="8" fill="' + s.w + '"/><text x="' + (Math.min(w - 64, Math.max(kiri, px - 30)) + 30) + '" y="' + (Math.max(0, py - 22) + 11) + '" text-anchor="middle" style="fill:#fff;font-weight:600;font-size:9px">Puncak ' + data[puncak][s.k] + '</text>' : '');
+          (data[puncak][s.k] ? '<circle cx="' + px + '" cy="' + py + '" r="3.5" fill="' + s.w + '"/><rect x="' + Math.min(w - 64, Math.max(kiri, px - 30)) + '" y="' + Math.max(0, py - 22) + '" width="60" height="16" rx="8" fill="' + s.w + '"/><text x="' + (Math.min(w - 64, Math.max(kiri, px - 30)) + 30) + '" y="' + (Math.max(0, py - 22) + 11) + '" text-anchor="middle" style="fill:var(--g-teks);font-weight:600;font-size:9px">Puncak ' + data[puncak][s.k] + '</text>' : '');
       }).join('');
       var label = data.map(function (d, i) { return '<text x="' + x(i) + '" y="' + (bawah + 16) + '" text-anchor="middle">' + F.bulan(d.bulan + '-01') + '</text>'; }).join('');
       return '<svg class="grafik" viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="Grafik tren">' + garis + isi + label + '</svg>' +
-        '<div class="baris wrap" style="gap:16px;margin-top:6px">' + seri.map(function (s) { return '<span class="baris kecil muted"><i style="width:10px;height:10px;border-radius:3px;background:' + s.w + ';display:inline-block"></i>' + esc(s.l) + '</span>'; }).join('') + '</div>';
+        '<div class="baris wrap" style="gap:16px;margin-top:6px">' + seri.map(function (s) { return '<span class="baris kecil muted"><i style="width:12px;height:12px;border-radius:50%;background:' + s.w + ';display:inline-block"></i>' + esc(s.l) + '</span>'; }).join('') + '</div>';
     },
     donat: function (data) {
       var total = data.reduce(function (a, d) { return a + d.jumlah; }, 0);
       if (!total) return kosong('chart-column', 'Belum ada tindakan tercatat 6 bulan terakhir.');
-      var r = 42, kel = 2 * Math.PI * r, off = 0;
-      var busur = data.map(function (d) { var p = d.jumlah / total * kel, s = '<circle r="' + r + '" cx="60" cy="60" fill="none" stroke="' + esc(d.warna) + '" stroke-width="18" stroke-dasharray="' + p + ' ' + (kel - p) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 60 60)"/>'; off += p; return s; }).join('');
-      return '<div class="baris" style="gap:20px;align-items:center"><svg viewBox="0 0 120 120" width="128" height="128" class="grafik" role="img" aria-label="Komposisi tindakan">' + busur + '<text x="60" y="58" text-anchor="middle" style="font-size:18px;font-weight:700;fill:var(--title)">' + total + '</text><text x="60" y="74" text-anchor="middle">tindakan</text></svg>' +
-        '<div class="legenda grow">' + data.map(function (d) { return '<span><i style="background:' + esc(d.warna) + '"></i><span class="grow">' + esc(d.nama) + '</span><b class="num">' + Math.round(d.jumlah / total * 100) + '%</b></span>'; }).join('') + '</div></div>';
+      var sudut = -Math.PI / 2, ttk = function (a) { return (60 + 56 * Math.cos(a)).toFixed(2) + ' ' + (60 + 56 * Math.sin(a)).toFixed(2); };   // v2.1.0: pai penuh
+      var irisan = data.map(function (d) {
+        var p = d.jumlah / total, a = sudut, b = a + p * 2 * Math.PI; sudut = b;
+        if (p >= .9999) return '<circle cx="60" cy="60" r="56" fill="' + esc(warnaPai(d.warna)) + '"/>';
+        return p > 0 ? '<path d="M60 60L' + ttk(a) + 'A56 56 0 ' + (p > .5 ? 1 : 0) + ' 1 ' + ttk(b) + 'Z" fill="' + esc(warnaPai(d.warna)) + '" stroke="var(--surface)" stroke-width="1.5" stroke-linejoin="round"/>' : '';
+      }).join('');
+      return '<div class="muted kecil" style="margin:-8px 0 14px 18px">Total ' + total + ' tindakan</div><div class="komposisi"><svg viewBox="0 0 120 120" class="grafik" role="img" aria-label="Komposisi tindakan">' + irisan + '</svg>' +
+        '<div class="legenda grow">' + data.map(function (d) { return '<span><i style="background:' + esc(warnaPai(d.warna)) + '"></i><span class="grow">' + esc(d.nama) + '</span><b class="num">' + Math.round(d.jumlah / total * 100) + '%</b></span>'; }).join('') + '</div></div>';
     },
     batang: function (data) {
       if (!data.length) return kosong('chart-column', 'Belum ada data.');
@@ -83,7 +90,7 @@
           '<div class="hal-head" style="margin-bottom:12px"><div><div class="h1 sapa-m">' + (me.peran === 'dokter' ? 'Jadwal Saya Hari Ini' : 'Overview') + '</div><div class="sub">' + esc(F.hariPanjang(d.hari)) + ' • ' + s.kunjungan_hari_ini + ' kunjungan terjadwal</div></div>' +
           (bisa(['owner', 'admin']) ? '<a class="btn kecil" href="#/jadwal" data-baru-jadwal>' + ik('calendar-plus') + 'Jadwal Baru</a>' : '') + '</div>' +
           '<div class="tumpuk">' +
-          '<section class="kartu"><div class="kartu-head"><h2>Overview</h2><span class="muted kecil">Hari ini</span></div><div class="stats">' +
+          '<section class="kartu dash-stat"><div class="kartu-head"><h2>Overview</h2><span class="muted kecil">Hari ini</span></div><div class="stats">' +
           stat('users', s.total_pasien.toLocaleString('id-ID'), 'Total Pasien', false, delta(s.pasien_baru_bulan, ' bln ini')) +
           stat('calendar-check', s.kunjungan_hari_ini, 'Kunjungan Hari Ini', false, delta(selisihKunj, ' vs kemarin')) +
           stat('user-plus', s.pasien_baru_bulan, 'Pasien Baru Bulan Ini', false, delta(s.pasien_baru_bulan - s.pasien_baru_bulan_lalu)) +
@@ -91,7 +98,7 @@
           '</div></section>' +
           '<div class="dash-grid">' +
           '<div><div class="karusel" id="karusel">' +
-          '<section class="kartu lebar"><div class="kartu-head"><h2>Tren Kunjungan</h2><span class="badge">6 bulan</span></div>' + Grafik.area(d.tren, [{ k: 'kunjungan', l: 'Kunjungan (rekam medis baru)', w: '#3E8E6E' }, { k: 'pasien_baru', l: 'Pasien baru', w: '#D9825B' }]) + '</section>' +
+          '<section class="kartu lebar"><div class="kartu-head"><h2>Tren Kunjungan</h2><span class="badge">6 bulan</span></div>' + Grafik.area(d.tren, [{ k: 'kunjungan', l: 'Kunjungan (rekam medis baru)', w: 'var(--g-teal)' }, { k: 'pasien_baru', l: 'Pasien baru', w: 'var(--g-tembaga)' }]) + '</section>' +
           '<section class="kartu"><div class="kartu-head"><h2>Komposisi Tindakan</h2></div>' + Grafik.donat(d.komposisi) + '</section>' +
           '<section class="kartu"><div class="kartu-head"><h2>Tindakan Teratas</h2><span class="muted kecil">est. nilai tarif</span></div>' + Grafik.batang(d.peringkat) + '</section>' +
           '</div><div class="titik-k" id="titikK"><span class="aktif"></span><span></span><span></span></div></div>' +

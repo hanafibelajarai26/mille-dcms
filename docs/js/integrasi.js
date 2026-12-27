@@ -14,19 +14,19 @@
   aksiBaca('integrasi.status integrasi.tgInfo ai.list ai.katalog ai.model ai.status auth.googleConfig');
 
   var GAYA = '.ig-ringkas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}' +
-    '.ig-status{display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:var(--surface);border:1.5px solid var(--border);cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}' +
-    '.ig-status:hover{border-color:var(--primary)}.ig-ikon{width:44px;height:44px;border-radius:14px;background:var(--subtle);color:var(--primary);display:flex;align-items:center;justify-content:center;flex:none}' +
+    '.ig-status{display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:var(--surface);border:1.5px solid transparent;box-shadow:var(--timbul-k);cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}' +
+    '.ig-status:hover{border-color:var(--primary)}.ig-ikon{width:44px;height:44px;border-radius:14px;background:var(--subtle);color:var(--tautan);display:flex;align-items:center;justify-content:center;flex:none}' +
     '.ig-langkah{counter-reset:l;margin:0;padding:0;list-style:none;display:grid;gap:10px}.ig-langkah li{counter-increment:l;display:flex;gap:10px;font-size:13.5px;line-height:1.55}' +
-    '.ig-langkah li::before{content:counter(l);flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}' +
+    '.ig-langkah li::before{content:counter(l);flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}' +
     '.ig-baris{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ig-baris .in{flex:1;min-width:200px}' +
     '.ig-notif{display:grid;gap:8px}.ig-notif label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border);cursor:pointer}' +
     '.ig-notif input{width:20px;height:20px;accent-color:var(--primary);flex:none;margin-top:2px}.ig-salin{font-family:"Source Code Pro",monospace;font-size:12.5px;background:var(--subtle);padding:6px 10px;border-radius:10px;word-break:break-all}' +
     '.ai-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-radius:16px;background:var(--subtle)}' +
     '.ai-terisi{box-shadow:0 0 0 2px #8B5CF6 !important;transition:box-shadow .3s}.ig-atau{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}.ig-atau::before,.ig-atau::after{content:"";flex:1;height:1px;background:var(--border)}' +
     /* komponen ai-setup memakai warna aplikasi (terang & gelap) */
-    '.ais{--card:var(--surface);--subtle:var(--subtle);--ink:var(--text);--ink-2:var(--muted);--line:var(--border);--yellow:var(--primary);--yellow-soft:rgba(31,90,115,.15);--r-card:20px}' +
-    '.ais .ais-btn,.ais .ais-select,.ais .ais-input{background-color:var(--surface);color:var(--text)}.ais .ais-btn.gelap,.ais .ais-chip.gelap{background:var(--primary);border-color:var(--primary);color:#fff}' +
-    '.ais .ais-btn.bahaya{background:var(--b-over);color:var(--b-over-t)}.ais-info{background:var(--b-prog);color:var(--b-prog-t)}.ais [hidden]{display:none !important}.ig-langkah a{color:var(--primary);font-weight:600}';
+    '.ais{--card:var(--surface);--subtle:var(--subtle);--ink:var(--text);--ink-2:var(--muted);--line:var(--border);--yellow:var(--primary);--yellow-soft:var(--cincin);--r-card:20px;--sh1:var(--shadow);--ok:var(--bayar);--ok-ink:var(--b-paid-t);--ok-soft:var(--b-paid);--bad-ink:var(--b-over-t);--bad-soft:var(--b-over);--warn-ink:var(--b-pend-t);--warn-soft:var(--b-pend);--blue-ink:var(--b-prog-t);--blue-soft:var(--b-prog);--track:var(--slate-light)}' +
+    '.ais .ais-btn,.ais .ais-select,.ais .ais-input{background-color:var(--surface);color:var(--text)}.ais .ais-btn.gelap,.ais .ais-chip.gelap{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}' +
+    '.ais .ais-btn.bahaya{background:var(--b-over);color:var(--b-over-t)}.ais-info{background:var(--b-prog);color:var(--b-prog-t)}.ais [hidden]{display:none !important}.ig-langkah a{color:var(--tautan);font-weight:600}';
   function pasangGaya() { if (!$('#ig-css')) { var s = D.createElement('style'); s.id = 'ig-css'; s.textContent = GAYA; D.head.appendChild(s); } }
 
   function chip(ok, ya, tidak) { return '<span class="badge ' + (ok ? 'hijau' : 'kuning') + '">' + esc(ok ? ya : tidak) + '</span>'; }
